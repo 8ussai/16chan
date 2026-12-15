@@ -27,3 +27,7 @@ wandb/
 Thumbs.db
 .vscode/
 .idea/
+
+# Local LLM (Ollama program + model files)
+RaqeebNet/annotation/ollama/
+RaqeebNet/annotation/models/
