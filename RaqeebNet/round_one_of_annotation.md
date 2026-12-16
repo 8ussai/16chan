@@ -1,4 +1,4 @@
-# Round One — Results and Decisions
+# Round One of Annotation — Results and Decisions
 
 ## What we did
 1. Annotated 23,724 tweets (OSACT2020, OSACT2022, L-HSAB) with Qwen3:14b via Ollama.
