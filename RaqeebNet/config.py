@@ -34,7 +34,8 @@ MODEL = "qwen3:14b"
 PARALLEL = 4         # how many tweets the server works on at the same time
 LIMIT = None         # how many tweets to annotate in one run (None = all of them)
 TEMPERATURE = 0      # same answer every time
-NUM_CTX = 2048       # our prompt is short, a small context is faster
+NUM_CTX = 4096       # room for the prompt (with examples), the tweet and the answer
+NUM_PREDICT = 300    # max tokens in the answer, stops runaway answers
 
 # ---------------- Ollama ----------------
 OLLAMA_DIR = os.path.join(ANNOTATION_DIR, "ollama")   # the Ollama program

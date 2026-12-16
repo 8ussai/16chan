@@ -12,7 +12,7 @@ import pandas as pd
 from pydantic import BaseModel, ValidationError
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # so we can import config
-from config import ANNOTATIONS_FILE, CLASSES, CLASSES_FILE, DATA_DIR, LIMIT, MODEL, NUM_CTX, PARALLEL, TEMPERATURE
+from config import ANNOTATIONS_FILE, CLASSES, CLASSES_FILE, DATA_DIR, LIMIT, MODEL, NUM_CTX, NUM_PREDICT, PARALLEL, TEMPERATURE
 from ollama_local import start_server
 
 class Annotation(BaseModel):
@@ -170,7 +170,7 @@ def annotate_tweet(system_prompt, text):
         options={
             "temperature": TEMPERATURE,  # same answer every time
             "num_ctx": NUM_CTX,  # our prompt is short, a small context is faster
-            "num_predict": 200,  # stop runaway answers
+            "num_predict": NUM_PREDICT,  # stop runaway answers
         },
     )
 
@@ -178,7 +178,8 @@ def annotate_tweet(system_prompt, text):
     try:
         result = Annotation.model_validate_json(response.message.content)
     except ValidationError:
-        return ["NEEDS_REVIEW"], [], "bad model answer"
+        print("Bad answer:", response.message.content[:300])
+        return ["NEEDS_REVIEW"], [], "bad model answer: " + response.message.content[:100]
 
     labels, found = check_labels(result.labels, result.curse_words, text)
     return labels, found, result.reason
