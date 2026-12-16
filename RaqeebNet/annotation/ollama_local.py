@@ -5,7 +5,8 @@ import subprocess
 import time
 import urllib.request
 
-MODEL = "qwen3:32b"
+MODEL = "qwen3:14b"
+PARALLEL = 4  # how many tweets the server works on at the same time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 OLLAMA_DIR = os.path.join(HERE, "ollama")    # the Ollama program
@@ -18,6 +19,9 @@ def ollama_env():
     """Environment that tells Ollama to keep its models in our folder."""
     env = os.environ.copy()
     env["OLLAMA_MODELS"] = MODELS_DIR
+    env["OLLAMA_NUM_PARALLEL"] = str(PARALLEL)  # answer several requests at once
+    env["OLLAMA_FLASH_ATTENTION"] = "1"         # faster, uses less memory
+    env["OLLAMA_KV_CACHE_TYPE"] = "q8_0"        # smaller cache, more room on the GPU
     return env
 
 

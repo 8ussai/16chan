@@ -2,13 +2,14 @@
 
 import csv
 import os
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import List, Literal
 
 import ollama
 import pandas as pd
 from pydantic import BaseModel, ValidationError
 
-from ollama_local import MODEL, start_server
+from ollama_local import MODEL, PARALLEL, start_server
 
 # ---------------- Settings ----------------
 LIMIT = None  # how many tweets to annotate in this run (None = all of them)
@@ -97,7 +98,7 @@ def build_system_prompt():
         "- A tweet can have more than one label.\n"
         "- 'clean' is used only alone, when no other label applies.\n"
         "- Tokens like @USER, URL and <LF> are placeholders, ignore them.\n"
-        "- Give a short reason (one sentence in Arabic)."
+        "- Give a very short reason (at most 10 words, in Arabic)."
     )
 
 
@@ -110,7 +111,11 @@ def annotate_tweet(system_prompt, text):
         ],
         format=Annotation.model_json_schema(),  # force the answer to match our labels
         think=False,                            # no long reasoning, faster
-        options={"temperature": 0},             # same answer every time
+        options={
+            "temperature": 0,                   # same answer every time
+            "num_ctx": 2048,                    # our prompt is short, a small context is faster
+            "num_predict": 200,                 # stop runaway answers
+        },
     )
 
     # If the answer is broken, we mark it for manual review
@@ -147,17 +152,26 @@ def main():
         if write_header:
             writer.writerow(["text", "source", "original_label", "llm_labels", "reason", "reviewed_labels"])
 
-        for i, row in enumerate(todo.itertuples(), start=1):
-            try:
-                labels, reason = annotate_tweet(system_prompt, row.text)
-            except ollama.ResponseError as e:
-                print(f"[{i}] Ollama error, skipping: {e}")
-                continue
+        # Send several tweets at once; the server works on them in parallel
+        with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
+            jobs = {pool.submit(annotate_tweet, system_prompt, row.text): row
+                    for row in todo.itertuples()}
 
-            # reviewed_labels is empty: you fill it in during the review
-            writer.writerow([row.text, row.source, row.original_label, "|".join(labels), reason, ""])
-            f.flush()  # save after every tweet, so nothing is lost if it stops
-            print(f"[{i}/{len(todo)}] {'|'.join(labels)}")
+            try:
+                for i, job in enumerate(as_completed(jobs), start=1):
+                    row = jobs[job]
+                    try:
+                        labels, reason = job.result()
+                    except Exception as e:  # Ollama error, timeout, ...
+                        print(f"[{i}] error, skipping (will be retried next run): {e}")
+                        continue
+
+                    writer.writerow([row.text, row.source, row.original_label, "|".join(labels), reason, ""])
+                    f.flush()  # save after every tweet, so nothing is lost if it stops
+                    print(f"[{i}/{len(todo)}] {'|'.join(labels)}")
+            except KeyboardInterrupt:
+                print("Stopping... (run again to continue where you left off)")
+                pool.shutdown(wait=False, cancel_futures=True)
 
     if server is not None:
         server.terminate()
