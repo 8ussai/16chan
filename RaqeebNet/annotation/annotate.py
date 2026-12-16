@@ -167,7 +167,7 @@ def annotate_tweet(system_prompt, text):
         model=MODEL,
         messages=build_messages(system_prompt, text),
         format=Annotation.model_json_schema(),  # force the answer to match our labels
-        think=True,
+        think=False,
         options={
             "temperature": TEMPERATURE,  # same answer every time
             "num_ctx": NUM_CTX,  # our prompt is short, a small context is faster
