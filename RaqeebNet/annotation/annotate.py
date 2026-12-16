@@ -11,7 +11,7 @@ from pydantic import BaseModel, ValidationError
 from ollama_local import MODEL, start_server
 
 # ---------------- Settings ----------------
-LIMIT = 20  # how many tweets to annotate in this run (None = all of them)
+LIMIT = None  # how many tweets to annotate in this run (None = all of them)
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)  # the RaqeebNet folder
@@ -50,7 +50,7 @@ def load_tweets():
     df = read_folder("l_hsab")
     lhsab_names = {0: "none", 1: "abusive", 2: "hate", 3: "normal"}
     tables.append(pd.DataFrame({
-        "text": df["Tweet"],
+        "text": df["Tweet"].map(lambda s: s.encode("latin-1").decode("utf-8")),
         "source": "l_hsab",
         "original_label": df["label"].map(lhsab_names),
     }))
