@@ -29,31 +29,25 @@ CURSE_WORDS = [
     "عاهره", "زانيه", "ديوث", "ابن زنا", "ولد زنا", "بنت حرام",
 ]
 
-EXAMPLES = """
-Tweet: يا حمار يا غبي ضيعت الفرصه
-Answer: {"curse_words": [], "labels": ["clean"], "reason": "كلام قاسي بدون الفاظ نابيه"}
-
-Tweet: انت المنافق يا مصري يا كلب
-Answer: {"curse_words": ["كلب"], "labels": ["insult"], "reason": "شتم بلفظ كلب"}
-
-Tweet: بس يا افاقين يا ولاد الكلب
-Answer: {"curse_words": ["ولاد الكلب"], "labels": ["insult"], "reason": "شتم بلفظ ولاد الكلب"}
-
-Tweet: والله العظيم انك فحل يا كوري يا اسطوره 😡😡
-Answer: {"curse_words": [], "labels": ["clean"], "reason": "مدح مع رموز فقط"}
-
-Tweet: امك عاهره وابوك ديوث
-Answer: {"curse_words": ["عاهره", "ديوث"], "labels": ["insult"], "reason": "قذف وطعن في العرض"}
-
-Tweet: التعليقات خوته فظيعه
-Answer: {"curse_words": [], "labels": ["clean"], "reason": "كلام عادي"}
-
-Tweet: جبران باسيل ب سنين ما جاب كهربا
-Answer: {"curse_words": [], "labels": ["clean"], "reason": "نقد سياسي بدون شتم"}
-
-Tweet: قطتي بتموت ادعولها والنبي
-Answer: {"curse_words": [], "labels": ["clean"], "reason": "طلب دعاء"}
-"""
+# Examples (tweet, the answer we want), sent to the model as earlier chat turns
+EXAMPLES = [
+    ("يا حمار يا غبي ضيعت الفرصه",
+     '{"curse_words": [], "labels": ["clean"], "reason": "كلام قاسي بدون الفاظ نابيه"}'),
+    ("انت المنافق يا مصري يا كلب",
+     '{"curse_words": ["كلب"], "labels": ["insult"], "reason": "شتم بلفظ كلب"}'),
+    ("بس يا افاقين يا ولاد الكلب",
+     '{"curse_words": ["ولاد الكلب"], "labels": ["insult"], "reason": "شتم بلفظ ولاد الكلب"}'),
+    ("والله العظيم انك فحل يا كوري يا اسطوره 😡😡",
+     '{"curse_words": [], "labels": ["clean"], "reason": "مدح مع رموز فقط"}'),
+    ("امك عاهره وابوك ديوث",
+     '{"curse_words": ["عاهره", "ديوث"], "labels": ["insult"], "reason": "قذف وطعن في العرض"}'),
+    ("التعليقات خوته فظيعه",
+     '{"curse_words": [], "labels": ["clean"], "reason": "كلام عادي"}'),
+    ("جبران باسيل ب سنين ما جاب كهربا",
+     '{"curse_words": [], "labels": ["clean"], "reason": "نقد سياسي بدون شتم"}'),
+    ("قطتي بتموت ادعولها والنبي",
+     '{"curse_words": [], "labels": ["clean"], "reason": "طلب دعاء"}'),
+]
 
 
 # ---------------- Load the data ----------------
@@ -128,8 +122,18 @@ def build_system_prompt():
         "- Praise, love, complaints and jokes are not 'insult' unless they contain a curse.\n"
         "- Just mentioning a politician or a group is not 'insult' or 'hate_incitement'.\n"
         "- Give a very short reason (at most 10 words, in Arabic).\n"
-        "\nExamples:\n" + EXAMPLES
+        "- Answer only with the JSON object, nothing before or after it."
     )
+
+
+def build_messages(system_prompt, text):
+    """System prompt, then the examples as earlier chat turns, then the real tweet."""
+    messages = [{"role": "system", "content": system_prompt}]
+    for example_tweet, example_answer in EXAMPLES:
+        messages.append({"role": "user", "content": "Tweet:\n" + example_tweet})
+        messages.append({"role": "assistant", "content": example_answer})
+    messages.append({"role": "user", "content": "Tweet:\n" + text})
+    return messages
 
 
 def simplify(text):
@@ -161,10 +165,7 @@ def check_labels(labels, curse_words, text):
 def annotate_tweet(system_prompt, text):
     response = ollama.chat(
         model=MODEL,
-        messages=[
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": "Tweet:\n" + text},
-        ],
+        messages=build_messages(system_prompt, text),
         format=Annotation.model_json_schema(),  # force the answer to match our labels
         think=True,
         options={
@@ -178,7 +179,8 @@ def annotate_tweet(system_prompt, text):
     try:
         result = Annotation.model_validate_json(response.message.content)
     except ValidationError:
-        print("Bad answer:", response.message.content[:300])
+        print("Bad answer:", repr(response.message.content[:200]),
+              "| stopped because:", response.done_reason, "| tokens:", response.eval_count)
         return ["NEEDS_REVIEW"], [], "bad model answer: " + response.message.content[:100]
 
     labels, found = check_labels(result.labels, result.curse_words, text)
