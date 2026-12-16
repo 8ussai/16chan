@@ -2,17 +2,12 @@
 
 import os
 import subprocess
+import sys
 import time
 import urllib.request
 
-MODEL = "qwen3:14b"
-PARALLEL = 4  # how many tweets the server works on at the same time
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-OLLAMA_DIR = os.path.join(HERE, "ollama")    # the Ollama program
-MODELS_DIR = os.path.join(HERE, "models")    # the downloaded model files
-OLLAMA_EXE = os.path.join(OLLAMA_DIR, "ollama.exe")
-SERVER_URL = "http://127.0.0.1:11434"
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from config import MODELS_DIR, OLLAMA_EXE, PARALLEL, SERVER_URL
 
 
 def ollama_env():
@@ -46,7 +41,6 @@ def start_server():
     process = subprocess.Popen([OLLAMA_EXE, "serve"], env=ollama_env(),
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
-    # wait until it answers (max 60 seconds)
     for _ in range(60):
         if server_is_running():
             return process

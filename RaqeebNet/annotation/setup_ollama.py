@@ -2,12 +2,13 @@
 
 import os
 import subprocess
+import sys
 import urllib.request
 import zipfile
 
-from ollama_local import MODEL, OLLAMA_DIR, OLLAMA_EXE, MODELS_DIR, ollama_env, start_server
-
-OLLAMA_ZIP_URL = "https://github.com/ollama/ollama/releases/latest/download/ollama-windows-amd64.zip"
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from config import MODEL, MODELS_DIR, OLLAMA_DIR, OLLAMA_EXE, OLLAMA_ZIP_URL
+from ollama_local import ollama_env, start_server
 
 
 def show_progress(blocks, block_size, total_size):

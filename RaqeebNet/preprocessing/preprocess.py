@@ -2,14 +2,13 @@
 
 import os
 import re
+import sys
 
 import pandas as pd
 from pyarabic import araby
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-INPUT_FILE = os.path.join(ROOT, "annotation", "outputs", "annotations.csv")
-OUTPUT_FILE = os.path.join(HERE, "output", "ready_data.csv")
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))) 
+from config import ANNOTATIONS_FILE, READY_DATA_FILE
 
 
 def normalize_alef(text):
@@ -42,7 +41,7 @@ def clean_text(text):
 
 
 def main():
-    df = pd.read_csv(INPUT_FILE, encoding="utf-8-sig")
+    df = pd.read_csv(ANNOTATIONS_FILE, encoding="utf-8-sig")
     print("Rows read:", len(df))
 
     df["text"] = df["text"].apply(clean_text)
@@ -51,10 +50,10 @@ def main():
     df = df[df["text"] != ""]
     df = df.drop_duplicates(subset="text").reset_index(drop=True)
 
-    os.makedirs(os.path.dirname(OUTPUT_FILE), exist_ok=True)
-    df.to_csv(OUTPUT_FILE, index=False, encoding="utf-8-sig")
+    os.makedirs(os.path.dirname(READY_DATA_FILE), exist_ok=True)
+    df.to_csv(READY_DATA_FILE, index=False, encoding="utf-8-sig")
     print("Rows saved:", len(df))
-    print("Saved to:", OUTPUT_FILE)
+    print("Saved to:", READY_DATA_FILE)
 
 
 if __name__ == "__main__":

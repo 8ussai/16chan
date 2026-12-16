@@ -2,6 +2,7 @@
 
 import csv
 import os
+import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import List, Literal
 
@@ -9,29 +10,13 @@ import ollama
 import pandas as pd
 from pydantic import BaseModel, ValidationError
 
-from ollama_local import MODEL, PARALLEL, start_server
-
-# ---------------- Settings ----------------
-LIMIT = None  # how many tweets to annotate in this run (None = all of them)
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)  # the RaqeebNet folder
-DATA_DIR = os.path.join(ROOT, "data")
-CLASSES_FILE = os.path.join(ROOT, "CLASSES.md")
-OUTPUT_FILE = os.path.join(HERE, "outputs", "annotations.csv")
+sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # so we can import config
+from config import ANNOTATIONS_FILE, CLASSES, CLASSES_FILE, DATA_DIR, LIMIT, MODEL, NUM_CTX, PARALLEL, TEMPERATURE
+from ollama_local import start_server
 
 # The shape of the answer we want back from the model
 class Annotation(BaseModel):
-    labels: List[Literal[
-        "insult",
-        "blasphemy",
-        "ritual_mockery",
-        "defamation",
-        "obscenity",
-        "haram_promotion",
-        "hate_incitement",
-        "clean",
-    ]]
+    labels: List[Literal[tuple(CLASSES)]]
     reason: str
 
 
@@ -80,9 +65,9 @@ def load_tweets():
 
 def load_done_texts():
     """Return the set of texts that are already in the output file."""
-    if not os.path.exists(OUTPUT_FILE):
+    if not os.path.exists(ANNOTATIONS_FILE):
         return set()
-    done = pd.read_csv(OUTPUT_FILE, encoding="utf-8-sig")
+    done = pd.read_csv(ANNOTATIONS_FILE, encoding="utf-8-sig")
     return set(done["text"])
 
 
@@ -98,6 +83,11 @@ def build_system_prompt():
         "- A tweet can have more than one label.\n"
         "- 'clean' is used only alone, when no other label applies.\n"
         "- Tokens like @USER, URL and <LF> are placeholders, ignore them.\n"
+        "- 'insult' needs a real curse or vulgar word. Harsh words or criticism alone are not 'insult'.\n"
+        "- The word 'يا' is a normal way to call someone. 'يا قمر', 'يا شيخ', 'يا فندم', 'يا حبيبي' are not insults.\n"
+        "- Emojis alone (like 😡 😤 😷 🖕) are not enough for any label. Judge the words.\n"
+        "- Praise, love, complaints and jokes are not 'insult' unless they contain a curse.\n"
+        "- Just mentioning a politician or a group is not 'insult' or 'hate_incitement'.\n"
         "- Give a very short reason (at most 10 words, in Arabic)."
     )
 
@@ -112,8 +102,8 @@ def annotate_tweet(system_prompt, text):
         format=Annotation.model_json_schema(),  # force the answer to match our labels
         think=False,                            # no long reasoning, faster
         options={
-            "temperature": 0,                   # same answer every time
-            "num_ctx": 2048,                    # our prompt is short, a small context is faster
+            "temperature": TEMPERATURE,  # same answer every time
+            "num_ctx": NUM_CTX,  # our prompt is short, a small context is faster
             "num_predict": 200,                 # stop runaway answers
         },
     )
@@ -131,7 +121,6 @@ def annotate_tweet(system_prompt, text):
     return labels, result.reason
 
 
-# ---------------- Main ----------------
 def main():
     tweets = load_tweets()
     done = load_done_texts()
@@ -144,10 +133,10 @@ def main():
     server = start_server()
     system_prompt = build_system_prompt()
 
-    os.makedirs(os.path.dirname(OUTPUT_FILE), exist_ok=True)
-    write_header = not os.path.exists(OUTPUT_FILE)
+    os.makedirs(os.path.dirname(ANNOTATIONS_FILE), exist_ok=True)
+    write_header = not os.path.exists(ANNOTATIONS_FILE)
 
-    with open(OUTPUT_FILE, "a", newline="", encoding="utf-8-sig") as f:
+    with open(ANNOTATIONS_FILE, "a", newline="", encoding="utf-8-sig") as f:
         writer = csv.writer(f)
         if write_header:
             writer.writerow(["text", "source", "original_label", "llm_labels", "reason", "reviewed_labels"])
@@ -175,7 +164,7 @@ def main():
 
     if server is not None:
         server.terminate()
-    print("Done. Results in:", OUTPUT_FILE)
+    print("Done. Results in:", ANNOTATIONS_FILE)
 
 
 if __name__ == "__main__":
