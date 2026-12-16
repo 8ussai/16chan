@@ -16,6 +16,7 @@ venv/
 *.safetensors
 checkpoints/
 outputs/
+output/
 runs/
 wandb/
 
