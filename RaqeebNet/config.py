@@ -3,14 +3,13 @@
 import os
 
 # ---------------- Round ----------------
-ROUND = "round_two"
+ROUND = "round_three"
 
 # ---------------- Classes ----------------
 CLASSES = [
     "insult",
     "blasphemy",
     "ritual_mockery",
-    "defamation",
     "obscenity",
     "haram_promotion",
     "hate_incitement",

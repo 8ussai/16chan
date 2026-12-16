@@ -2,6 +2,7 @@
 
 import csv
 import os
+import re
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from typing import List, Literal
@@ -14,10 +15,45 @@ sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # 
 from config import ANNOTATIONS_FILE, CLASSES, CLASSES_FILE, DATA_DIR, LIMIT, MODEL, NUM_CTX, PARALLEL, TEMPERATURE
 from ollama_local import start_server
 
-# The shape of the answer we want back from the model
 class Annotation(BaseModel):
+    """The shape of the answer we want back from the model."""
+    curse_words: List[str]
     labels: List[Literal[tuple(CLASSES)]]
     reason: str
+
+
+CURSE_WORDS = [
+    "كس", "كسم", "كس امك", "شرموط", "شرموطه", "قحبه", "عرص", "منيوك", "متناك", "نيك",
+    "زب", "طيز", "خول", "كلب", "ابن الكلب", "ولاد الكلب", "ابن الحرام", "ولاد الحرام",
+    "خرا", "تفو", "طز", "يلعن", "لعنه الله", "الله يلعنك",
+    "عاهره", "زانيه", "ديوث", "ابن زنا", "ولد زنا", "بنت حرام",
+]
+
+EXAMPLES = """
+Tweet: يا حمار يا غبي ضيعت الفرصه
+Answer: {"curse_words": [], "labels": ["clean"], "reason": "كلام قاسي بدون الفاظ نابيه"}
+
+Tweet: انت المنافق يا مصري يا كلب
+Answer: {"curse_words": ["كلب"], "labels": ["insult"], "reason": "شتم بلفظ كلب"}
+
+Tweet: بس يا افاقين يا ولاد الكلب
+Answer: {"curse_words": ["ولاد الكلب"], "labels": ["insult"], "reason": "شتم بلفظ ولاد الكلب"}
+
+Tweet: والله العظيم انك فحل يا كوري يا اسطوره 😡😡
+Answer: {"curse_words": [], "labels": ["clean"], "reason": "مدح مع رموز فقط"}
+
+Tweet: امك عاهره وابوك ديوث
+Answer: {"curse_words": ["عاهره", "ديوث"], "labels": ["insult"], "reason": "قذف وطعن في العرض"}
+
+Tweet: التعليقات خوته فظيعه
+Answer: {"curse_words": [], "labels": ["clean"], "reason": "كلام عادي"}
+
+Tweet: جبران باسيل ب سنين ما جاب كهربا
+Answer: {"curse_words": [], "labels": ["clean"], "reason": "نقد سياسي بدون شتم"}
+
+Tweet: قطتي بتموت ادعولها والنبي
+Answer: {"curse_words": [], "labels": ["clean"], "reason": "طلب دعاء"}
+"""
 
 
 # ---------------- Load the data ----------------
@@ -83,13 +119,43 @@ def build_system_prompt():
         "- A tweet can have more than one label.\n"
         "- 'clean' is used only alone, when no other label applies.\n"
         "- Tokens like @USER, URL and <LF> are placeholders, ignore them.\n"
-        "- 'insult' needs a real curse or vulgar word. Harsh words or criticism alone are not 'insult'.\n"
+        "- 'insult' needs a real curse, vulgar word or attack on someone's honor. Harsh words or criticism alone are not 'insult'.\n"
+        "- Put in 'curse_words' the exact curse or honor-attack words copied from the tweet. If there is none, leave it empty.\n"
+        "- Normal words (like فظيعه، كهربا، جوجل، الله، النبي) are never curse words.\n"
+        "- Examples of real curse words: " + "، ".join(CURSE_WORDS) + "\n"
         "- The word 'يا' is a normal way to call someone. 'يا قمر', 'يا شيخ', 'يا فندم', 'يا حبيبي' are not insults.\n"
         "- Emojis alone (like 😡 😤 😷 🖕) are not enough for any label. Judge the words.\n"
         "- Praise, love, complaints and jokes are not 'insult' unless they contain a curse.\n"
         "- Just mentioning a politician or a group is not 'insult' or 'hate_incitement'.\n"
-        "- Give a very short reason (at most 10 words, in Arabic)."
+        "- Give a very short reason (at most 10 words, in Arabic).\n"
+        "\nExamples:\n" + EXAMPLES
     )
+
+
+def simplify(text):
+    """Remove diacritics and unify alef/ya/ta marbuta, so we can compare words."""
+    text = re.sub(r"[\u064B-\u0652\u0640]", "", text)
+    text = re.sub("[أإآٱ]", "ا", text)
+    return text.replace("ى", "ي").replace("ة", "ه")
+
+
+def check_labels(labels, curse_words, text):
+    """Fix the model's labels with simple rules we can check in code."""
+    # Keep only curse words that really are in the tweet
+    found = [word for word in curse_words if word.strip() and simplify(word) in simplify(text)]
+
+    # No real curse word in the tweet -> it cannot be 'insult'
+    if not found:
+        labels = [label for label in labels if label != "insult"]
+
+    # 'clean' is never mixed with other labels
+    if "clean" in labels and len(labels) > 1:
+        labels = [label for label in labels if label != "clean"]
+
+    # No label left -> the tweet is clean
+    if not labels:
+        labels = ["clean"]
+    return labels, found
 
 
 def annotate_tweet(system_prompt, text):
@@ -100,11 +166,11 @@ def annotate_tweet(system_prompt, text):
             {"role": "user", "content": "Tweet:\n" + text},
         ],
         format=Annotation.model_json_schema(),  # force the answer to match our labels
-        think=False,                            # no long reasoning, faster
+        think=True,
         options={
             "temperature": TEMPERATURE,  # same answer every time
             "num_ctx": NUM_CTX,  # our prompt is short, a small context is faster
-            "num_predict": 200,                 # stop runaway answers
+            "num_predict": 200,  # stop runaway answers
         },
     )
 
@@ -112,13 +178,10 @@ def annotate_tweet(system_prompt, text):
     try:
         result = Annotation.model_validate_json(response.message.content)
     except ValidationError:
-        return ["NEEDS_REVIEW"], "bad model answer"
+        return ["NEEDS_REVIEW"], [], "bad model answer"
 
-    labels = result.labels
-    # Make sure 'clean' is never mixed with other labels
-    if "clean" in labels and len(labels) > 1:
-        labels = [label for label in labels if label != "clean"]
-    return labels, result.reason
+    labels, found = check_labels(result.labels, result.curse_words, text)
+    return labels, found, result.reason
 
 
 def main():
@@ -139,7 +202,7 @@ def main():
     with open(ANNOTATIONS_FILE, "a", newline="", encoding="utf-8-sig") as f:
         writer = csv.writer(f)
         if write_header:
-            writer.writerow(["text", "source", "original_label", "llm_labels", "reason", "reviewed_labels"])
+            writer.writerow(["text", "source", "original_label", "llm_labels", "curse_words", "reason", "reviewed_labels"])
 
         # Send several tweets at once; the server works on them in parallel
         with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
@@ -150,12 +213,12 @@ def main():
                 for i, job in enumerate(as_completed(jobs), start=1):
                     row = jobs[job]
                     try:
-                        labels, reason = job.result()
+                        labels, found, reason = job.result()
                     except Exception as e:  # Ollama error, timeout, ...
                         print(f"[{i}] error, skipping (will be retried next run): {e}")
                         continue
 
-                    writer.writerow([row.text, row.source, row.original_label, "|".join(labels), reason, ""])
+                    writer.writerow([row.text, row.source, row.original_label, "|".join(labels), "|".join(found), reason, ""])
                     f.flush()  # save after every tweet, so nothing is lost if it stops
                     print(f"[{i}/{len(todo)}] {'|'.join(labels)}")
             except KeyboardInterrupt:
