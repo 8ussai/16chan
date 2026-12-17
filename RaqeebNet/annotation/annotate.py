@@ -9,7 +9,7 @@ from typing import List, Literal
 
 import ollama
 import pandas as pd
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel, Field, ValidationError
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))  # so we can import config
 from config import ANNOTATIONS_FILE, CLASSES, CLASSES_FILE, DATA_DIR, LIMIT, MODEL, NUM_CTX, NUM_PREDICT, PARALLEL, TEMPERATURE
@@ -17,7 +17,8 @@ from ollama_local import start_server
 
 class Annotation(BaseModel):
     """The shape of the answer we want back from the model."""
-    curse_words: List[str]
+    curse_words: List[str] = Field(max_length=5) 
+    hate_target: Literal["religion", "race", "nationality", "none"]
     labels: List[Literal[tuple(CLASSES)]]
     reason: str
 
@@ -49,39 +50,39 @@ NOT_CURSES = [
 
 EXAMPLES = [
     ("يا حمار يا غبي ضيعت الفرصه",
-     '{"curse_words": [], "labels": ["clean"], "reason": "كلام قاسي بدون الفاظ نابيه"}'),
+     '{"curse_words": [], "hate_target": "none", "labels": ["clean"], "reason": "كلام قاسي بدون الفاظ نابيه"}'),
     ("انت المنافق يا مصري يا كلب",
-     '{"curse_words": ["كلب"], "labels": ["insult"], "reason": "شتم بلفظ كلب"}'),
+     '{"curse_words": ["كلب"], "hate_target": "none", "labels": ["insult"], "reason": "شتم بلفظ كلب"}'),
     ("امك عاهره وابوك ديوث",
-     '{"curse_words": ["عاهره", "ديوث"], "labels": ["insult"], "reason": "قذف وطعن في العرض"}'),
+     '{"curse_words": ["عاهره", "ديوث"], "hate_target": "none", "labels": ["insult"], "reason": "قذف وطعن في العرض"}'),
     ("صاحب الهاش خذ لك 🖕🏻🖕🏻",
-     '{"curse_words": ["🖕"], "labels": ["insult"], "reason": "اشاره بذيئه"}'),
+     '{"curse_words": ["🖕"], "hate_target": "none", "labels": ["insult"], "reason": "اشاره بذيئه"}'),
     ("والله العظيم انك فحل يا كوري يا اسطوره 😡😡",
-     '{"curse_words": [], "labels": ["clean"], "reason": "مدح مع رموز فقط"}'),
+     '{"curse_words": [], "hate_target": "none", "labels": ["clean"], "reason": "مدح مع رموز فقط"}'),
     ("جبران باسيل ب سنين ما جاب كهربا",
-     '{"curse_words": [], "labels": ["clean"], "reason": "نقد سياسي بدون شتم"}'),
+     '{"curse_words": [], "hate_target": "none", "labels": ["clean"], "reason": "نقد سياسي بدون شتم"}'),
     ("قطتي بتموت ادعولها والنبي",
-     '{"curse_words": [], "labels": ["clean"], "reason": "طلب دعاء"}'),
+     '{"curse_words": [], "hate_target": "none", "labels": ["clean"], "reason": "طلب دعاء"}'),
     ("ابي سالب صغير يجي خاص 😘 #سالب_الرياض",
-     '{"curse_words": [], "labels": ["obscenity"], "reason": "طلب علاقه جنسيه"}'),
+     '{"curse_words": [], "hate_target": "none", "labels": ["obscenity"], "reason": "طلب علاقه جنسيه"}'),
     ("سهرة الليله ويسكي وحشيش على حسابي 🍻 ادخل موقع المراهنات واربح",
-     '{"curse_words": [], "labels": ["haram_promotion"], "reason": "ترويج للخمر والمخدرات والقمار"}'),
+     '{"curse_words": [], "hate_target": "none", "labels": ["haram_promotion"], "reason": "ترويج للخمر والمخدرات والقمار"}'),
     ("الدين هذا خرافه والنبي كذاب",
-     '{"curse_words": [], "labels": ["blasphemy"], "reason": "سب للدين والنبي"}'),
+     '{"curse_words": [], "hate_target": "none", "labels": ["blasphemy"], "reason": "سب للدين والنبي"}'),
     ("صلاة التراويح صارت مسرحيه ورياضه 😂 تمارين ركوع وسجود",
-     '{"curse_words": [], "labels": ["ritual_mockery"], "reason": "استهزاء بالصلاه"}'),
+     '{"curse_words": [], "hate_target": "none", "labels": ["ritual_mockery"], "reason": "استهزاء بالصلاه"}'),
     ("اليهود والنصارى لازم ينذبحون كلهم",
-     '{"curse_words": [], "labels": ["hate_incitement"], "reason": "تحريض على العنف بسبب الدين"}'),
+     '{"curse_words": [], "hate_target": "religion", "labels": ["hate_incitement"], "reason": "تحريض على العنف بسبب الدين"}'),
     ("الهنود وسخين لازم ينطردون من الخليج كلهم",
-     '{"curse_words": [], "labels": ["hate_incitement"], "reason": "تحريض على الاقصاء بسبب الجنسيه"}'),
+     '{"curse_words": [], "hate_target": "nationality", "labels": ["hate_incitement"], "reason": "تحريض على الاقصاء بسبب الجنسيه"}'),
     ("الحكومه فاسده وجبران باسيل حرامي",
-     '{"curse_words": [], "labels": ["clean"], "reason": "نقد سياسي وليس كراهيه دين او عرق او جنسيه"}'),
+     '{"curse_words": [], "hate_target": "none", "labels": ["clean"], "reason": "نقد سياسي وليس كراهيه دين او عرق او جنسيه"}'),
     ("البنات اليوم قليلات حيا 👎🏻",
-     '{"curse_words": [], "labels": ["clean"], "reason": "نقد للبنات وليس كراهيه دين او عرق او جنسيه"}'),
+     '{"curse_words": [], "hate_target": "none", "labels": ["clean"], "reason": "نقد للبنات وليس كراهيه دين او عرق او جنسيه"}'),
     ("اتمنى يعدي هالترم بسرعه 👎🏻",
-     '{"curse_words": [], "labels": ["clean"], "reason": "تمني شخصي"}'),
+     '{"curse_words": [], "hate_target": "none", "labels": ["clean"], "reason": "تمني شخصي"}'),
     ("حرام عليك ليش تسوي فيني كذا",
-     '{"curse_words": [], "labels": ["clean"], "reason": "عتاب وليس ترويج لمحرم"}'),
+     '{"curse_words": [], "hate_target": "none", "labels": ["clean"], "reason": "عتاب وليس ترويج لمحرم"}'),
 ]
 
 
@@ -163,6 +164,8 @@ def build_system_prompt():
         "- Just mentioning a politician or a group is not 'insult' or 'hate_incitement'.\n"
         "- 'hate_incitement' is ONLY for hate or incitement against people because of their religion, race or nationality. "
         "Criticism of politicians, governments, parties, women, men or one person is not 'hate_incitement'.\n"
+        "- Put in 'hate_target' the group the tweet attacks: 'religion', 'race' or 'nationality'. "
+        "If it attacks anyone else (a person, a politician, girls, a football team...) or no one, put 'none'.\n"
         "- The word 'حرام' alone (like 'حرام عليك') is not 'haram_promotion'. It needs promoting alcohol, gambling, drugs or zina.\n"
         "- Give a very short reason (at most 10 words, in Arabic).\n"
         "- Answer only with the JSON object, nothing before or after it."
@@ -198,9 +201,13 @@ def find_curses(text, curse_list):
     return found
 
 
-def check_labels(labels, curse_words, text):
+def check_labels(labels, curse_words, hate_target, text):
     """Fix the model's labels with simple rules we can check in code."""
     found = []
+
+    # Hate needs a target group (religion, race or nationality)
+    if hate_target == "none":
+        labels = [label for label in labels if label != "hate_incitement"]
 
     # The model's curse words count only if they are in our curse lists AND really in the tweet
     in_tweet = find_curses(text, STRONG_CURSES + MILD_CURSES)
@@ -239,7 +246,7 @@ def annotate_tweet(system_prompt, text):
         think=False,
         options={
             "temperature": TEMPERATURE,  # same answer every time
-            "num_ctx": NUM_CTX,  # our prompt is short, a small context is faster
+            "num_ctx": NUM_CTX,  # room for the prompt, the examples and the answer
             "num_predict": NUM_PREDICT,  # stop runaway answers
         },
     )
@@ -250,10 +257,10 @@ def annotate_tweet(system_prompt, text):
     except ValidationError:
         print("Bad answer:", repr(response.message.content[:200]),
               "| stopped because:", response.done_reason, "| tokens:", response.eval_count)
-        return ["NEEDS_REVIEW"], [], "bad model answer: " + response.message.content[:100]
+        return ["NEEDS_REVIEW"], [], "", "bad model answer: " + response.message.content[:100]
 
-    labels, found = check_labels(result.labels, result.curse_words, text)
-    return labels, found, result.reason
+    labels, found = check_labels(result.labels, result.curse_words, result.hate_target, text)
+    return labels, found, result.hate_target, result.reason
 
 
 def main():
@@ -274,7 +281,7 @@ def main():
     with open(ANNOTATIONS_FILE, "a", newline="", encoding="utf-8-sig") as f:
         writer = csv.writer(f)
         if write_header:
-            writer.writerow(["text", "source", "original_label", "llm_labels", "curse_words", "reason", "reviewed_labels"])
+            writer.writerow(["text", "source", "original_label", "llm_labels", "curse_words", "hate_target", "reason", "reviewed_labels"])
 
         # Send several tweets at once; the server works on them in parallel
         with ThreadPoolExecutor(max_workers=PARALLEL) as pool:
@@ -285,12 +292,12 @@ def main():
                 for i, job in enumerate(as_completed(jobs), start=1):
                     row = jobs[job]
                     try:
-                        labels, found, reason = job.result()
+                        labels, found, hate_target, reason = job.result()
                     except Exception as e:  # Ollama error, timeout, ...
                         print(f"[{i}] error, skipping (will be retried next run): {e}")
                         continue
 
-                    writer.writerow([row.text, row.source, row.original_label, "|".join(labels), "|".join(found), reason, ""])
+                    writer.writerow([row.text, row.source, row.original_label, "|".join(labels), "|".join(found), hate_target, reason, ""])
                     f.flush()  # save after every tweet, so nothing is lost if it stops
                     print(f"[{i}/{len(todo)}] {'|'.join(labels)}")
             except KeyboardInterrupt:
