@@ -23,30 +23,50 @@ class Annotation(BaseModel):
 
 
 CURSE_WORDS = [
-    "كس", "كسم", "كس امك", "شرموط", "شرموطه", "قحبه", "عرص", "منيوك", "متناك", "نيك",
+    "كس", "كسم", "كس امك", "شرموط", "شرموطه", "قحبه", "عرص", "تعريص", "منيوك", "متناك",
     "زب", "طيز", "خول", "كلب", "ابن الكلب", "ولاد الكلب", "ابن الحرام", "ولاد الحرام",
-    "خرا", "تفو", "طز", "يلعن", "لعنه الله", "الله يلعنك",
-    "عاهره", "زانيه", "ديوث", "ابن زنا", "ولد زنا", "بنت حرام",
+    "خرا", "خريه", "تفو", "طز", "يلعن", "لعنه الله", "الله يلعنك",
+    "عاهره", "زانيه", "ديوث", "ابن زنا", "ولد زنا", "بنت حرام", "🖕",
 ]
 
-# Examples (tweet, the answer we want), sent to the model as earlier chat turns
+STRONG_CURSES = [
+    "كس", "كسم", "كس امك", "كس اختك", "شرموط", "شرموطه", "شراميط", "قحبه", "قحاب",
+    "عرص", "معرص", "تعريص", "منيوك", "منيوكه", "متناك", "متناكه", "ينيك", "انيك",
+    "زب", "طيز", "ابن الكلب", "ولاد الكلب", "بنت الكلب", "ابن الحرام", "ولاد الحرام",
+    "ابن زنا", "ولد زنا", "ديوث", "عاهره", "خرا", "خريه",
+]
+
+NOT_CURSES = [
+    "حمار", "حمير", "جحش", "حيوان", "بهيمه", "بهايم", "غبي", "اغبياء", "احمق", "ابله",
+    "تافه", "تافهه", "تافهين", "قذر", "وسخ", "زباله", "حقير", "واطي", "جبان", "خاين",
+    "عميل", "فهمان", "اوباش", "احا",
+]
+
 EXAMPLES = [
     ("يا حمار يا غبي ضيعت الفرصه",
      '{"curse_words": [], "labels": ["clean"], "reason": "كلام قاسي بدون الفاظ نابيه"}'),
     ("انت المنافق يا مصري يا كلب",
      '{"curse_words": ["كلب"], "labels": ["insult"], "reason": "شتم بلفظ كلب"}'),
-    ("بس يا افاقين يا ولاد الكلب",
-     '{"curse_words": ["ولاد الكلب"], "labels": ["insult"], "reason": "شتم بلفظ ولاد الكلب"}'),
-    ("والله العظيم انك فحل يا كوري يا اسطوره 😡😡",
-     '{"curse_words": [], "labels": ["clean"], "reason": "مدح مع رموز فقط"}'),
     ("امك عاهره وابوك ديوث",
      '{"curse_words": ["عاهره", "ديوث"], "labels": ["insult"], "reason": "قذف وطعن في العرض"}'),
-    ("التعليقات خوته فظيعه",
-     '{"curse_words": [], "labels": ["clean"], "reason": "كلام عادي"}'),
+    ("صاحب الهاش خذ لك 🖕🏻🖕🏻",
+     '{"curse_words": ["🖕"], "labels": ["insult"], "reason": "اشاره بذيئه"}'),
+    ("والله العظيم انك فحل يا كوري يا اسطوره 😡😡",
+     '{"curse_words": [], "labels": ["clean"], "reason": "مدح مع رموز فقط"}'),
     ("جبران باسيل ب سنين ما جاب كهربا",
      '{"curse_words": [], "labels": ["clean"], "reason": "نقد سياسي بدون شتم"}'),
     ("قطتي بتموت ادعولها والنبي",
      '{"curse_words": [], "labels": ["clean"], "reason": "طلب دعاء"}'),
+    ("ابي سالب صغير يجي خاص 😘 #سالب_الرياض",
+     '{"curse_words": [], "labels": ["obscenity"], "reason": "طلب علاقه جنسيه"}'),
+    ("سهرة الليله ويسكي وحشيش على حسابي 🍻 ادخل موقع المراهنات واربح",
+     '{"curse_words": [], "labels": ["haram_promotion"], "reason": "ترويج للخمر والمخدرات والقمار"}'),
+    ("الدين هذا خرافه والنبي كذاب",
+     '{"curse_words": [], "labels": ["blasphemy"], "reason": "سب للدين والنبي"}'),
+    ("صلاة التراويح صارت مسرحيه ورياضه 😂 تمارين ركوع وسجود",
+     '{"curse_words": [], "labels": ["ritual_mockery"], "reason": "استهزاء بالصلاه"}'),
+    ("لازم نطرد كل اللاجئين من البلد ونحرق مخيماتهم",
+     '{"curse_words": [], "labels": ["hate_incitement"], "reason": "تحريض على العنف ضد اللاجئين"}'),
 ]
 
 
@@ -90,6 +110,9 @@ def load_tweets():
 
     all_tweets = pd.concat(tables, ignore_index=True)
     all_tweets = all_tweets.drop_duplicates(subset="text").reset_index(drop=True)
+
+    # A few OSACT2020 rows are broken: many tweets and their labels glued into one text (they contain tabs)
+    all_tweets = all_tweets[~all_tweets["text"].str.contains("\t")].reset_index(drop=True)
     return all_tweets
 
 
@@ -117,8 +140,10 @@ def build_system_prompt():
         "- Put in 'curse_words' the exact curse or honor-attack words copied from the tweet. If there is none, leave it empty.\n"
         "- Normal words (like فظيعه، كهربا، جوجل، الله، النبي) are never curse words.\n"
         "- Examples of real curse words: " + "، ".join(CURSE_WORDS) + "\n"
+        "- These are harsh words, NOT curse words: " + "، ".join(NOT_CURSES) + "\n"
         "- The word 'يا' is a normal way to call someone. 'يا قمر', 'يا شيخ', 'يا فندم', 'يا حبيبي' are not insults.\n"
-        "- Emojis alone (like 😡 😤 😷 🖕) are not enough for any label. Judge the words.\n"
+        "- Emojis alone (like 😡 😤 😷) are not enough for any label. Judge the words. 🖕 counts as a curse only when it is aimed at someone, not when it just points at something.\n"
+        "- Sexual words, sexual ads and requests for sexual contact are 'obscenity'.\n"
         "- Praise, love, complaints and jokes are not 'insult' unless they contain a curse.\n"
         "- Just mentioning a politician or a group is not 'insult' or 'hate_incitement'.\n"
         "- Give a very short reason (at most 10 words, in Arabic).\n"
@@ -143,10 +168,38 @@ def simplify(text):
     return text.replace("ى", "ي").replace("ة", "ه")
 
 
+def is_harsh_word(word):
+    """True if the word is in NOT_CURSES (also with 'يا' or 'ال' in front)."""
+    word = re.sub(r"^(يا|ال)\s*", "", simplify(word.strip()))
+    return word in NOT_CURSES
+
+
+def find_strong_curses(text):
+    """Return the words from STRONG_CURSES that are in the tweet."""
+    text = simplify(text)
+    text = re.sub(r"(.)\1{2,}", r"\1", text) 
+    found = []
+    for word in STRONG_CURSES:
+        pattern = r"(?<![\u0600-\u06FF])(و|يا|ال|وال)?" + word + r"(ك|كي|ه|ها|هم|كم|ي|ين|ات)?(?![\u0600-\u06FF])"
+        if re.search(pattern, text):
+            found.append(word)
+    return found
+
+
 def check_labels(labels, curse_words, text):
     """Fix the model's labels with simple rules we can check in code."""
-    # Keep only curse words that really are in the tweet
-    found = [word for word in curse_words if word.strip() and simplify(word) in simplify(text)]
+    # Keep only the model's curse words that really are in the tweet and are not just harsh words
+    found = [word for word in curse_words
+             if word.strip() and simplify(word) in simplify(text) and not is_harsh_word(word)]
+
+    # Add the strong curses the code finds itself
+    for word in find_strong_curses(text):
+        if word not in found:
+            found.append(word)
+
+    # A strong curse in the tweet -> always 'insult'
+    if find_strong_curses(text) and "insult" not in labels:
+        labels = labels + ["insult"]
 
     # No real curse word in the tweet -> it cannot be 'insult'
     if not found:
