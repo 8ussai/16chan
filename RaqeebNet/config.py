@@ -3,7 +3,7 @@
 import os
 
 # ---------------- Round ----------------
-ROUND = "round_four"
+ROUND = "round_five"
 
 # ---------------- Classes ----------------
 CLASSES = [
@@ -30,7 +30,7 @@ READY_DATA_FILE = os.path.join(PREPROCESSING_DIR, "output", ROUND, "ready_data.c
 CHARTS_DIR = os.path.join(VISUALIZATION_DIR, "output", ROUND)
 
 # ---------------- Annotation (LLM) ----------------
-MODEL = "qwen3:14b"
+MODEL = "qwen3:30b-a3b"
 PARALLEL = 4         # how many tweets the server works on at the same time
 LIMIT = None         # how many tweets to annotate in one run (None = all of them)
 TEMPERATURE = 0      # same answer every time
