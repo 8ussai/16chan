@@ -3,7 +3,7 @@
 import os
 
 # ---------------- Round ----------------
-ROUND = "round_six"
+ROUND = "final"
 
 # ---------------- Classes ----------------
 CLASSES = [

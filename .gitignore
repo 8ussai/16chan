@@ -32,3 +32,6 @@ Thumbs.db
 # Local LLM (Ollama program + model files)
 RaqeebNet/annotation/ollama/
 RaqeebNet/annotation/models/
+
+# Built programs
+*.exe
