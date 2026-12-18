@@ -23,11 +23,29 @@ CLASSES_FILE = os.path.join(ROOT, "CLASSES.md")
 ANNOTATION_DIR = os.path.join(ROOT, "annotation")
 PREPROCESSING_DIR = os.path.join(ROOT, "preprocessing")
 VISUALIZATION_DIR = os.path.join(ROOT, "visualization")
+TRAINING_DIR = os.path.join(ROOT, "training")
 
 # ---------------- Files of each step ----------------
 ANNOTATIONS_FILE = os.path.join(ANNOTATION_DIR, "output", ROUND, "annotations.csv")
 READY_DATA_FILE = os.path.join(PREPROCESSING_DIR, "output", ROUND, "ready_data.csv")
 CHARTS_DIR = os.path.join(VISUALIZATION_DIR, "output", ROUND)
+MERGED_DATA_FILE = os.path.join(PREPROCESSING_DIR, "output", ROUND, "merged_data.csv")
+TRAINING_OUTPUT_DIR = os.path.join(TRAINING_DIR, "output", ROUND)
+MODEL_NAME = "RaqeebNet-MARBERTv2"
+TRAINED_MODEL_DIR = os.path.join(TRAINING_OUTPUT_DIR, MODEL_NAME)
+THRESHOLDS_FILE = os.path.join(TRAINING_OUTPUT_DIR, "thresholds.json")
+TEST_DATA_FILE = os.path.join(TRAINING_OUTPUT_DIR, "test.csv")
+TEST_REPORT_FILE = os.path.join(TRAINING_OUTPUT_DIR, "test_report.txt")
+
+# ---------------- Training (MARBERTv2) ----------------
+TRAIN_CLASSES = ["insult", "religious_offense", "obscenity", "hate_incitement", "clean"]
+BERT_MODEL = "UBC-NLP/MARBERTv2"
+MAX_LENGTH = 128
+BATCH_SIZE = 32
+EPOCHS = 4
+LEARNING_RATE = 2e-5
+CLEAN_KEEP = 6000
+SEED = 42
 
 # ---------------- Annotation (LLM) ----------------
 MODEL = "qwen3:30b-a3b-instruct-2507-q4_K_M"

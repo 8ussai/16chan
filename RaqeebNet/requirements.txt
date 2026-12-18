@@ -4,3 +4,7 @@ pyarrow
 pydantic
 pyarabic
 matplotlib
+torch
+transformers
+scikit-learn
+iterative-stratification
