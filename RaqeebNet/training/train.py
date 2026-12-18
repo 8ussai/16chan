@@ -13,7 +13,8 @@ from transformers import get_linear_schedule_with_warmup
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from config import (CLEAN_KEEP, EPOCHS, LEARNING_RATE, MERGED_DATA_FILE, SEED, TEST_DATA_FILE,
-                    THRESHOLDS_FILE, TRAIN_CLASSES, TRAINED_MODEL_DIR, TRAINING_OUTPUT_DIR)
+                    THRESHOLD_MAX, THRESHOLD_MIN, THRESHOLDS_FILE, TRAIN_CLASSES, TRAINED_MODEL_DIR,
+                    TRAINING_OUTPUT_DIR)
 from model import labels_to_vector, load_model, load_tokenizer, make_loader, predict
 
 
@@ -50,11 +51,11 @@ def class_weights(train):
 
 
 def best_thresholds(probs, labels):
-    """For each class, try thresholds from 0.05 to 0.95 and keep the one with the best F1 on validation."""
+    """For each class, try thresholds from THRESHOLD_MIN to THRESHOLD_MAX and keep the one with the best F1 on validation."""
     thresholds = []
     for i in range(len(TRAIN_CLASSES)):
         best_t, best_f1 = 0.5, -1
-        for t in np.arange(0.05, 0.96, 0.05):
+        for t in np.arange(THRESHOLD_MIN, THRESHOLD_MAX + 0.01, 0.05):
             f1 = f1_score(labels[:, i], probs[:, i] >= t, zero_division=0)
             if f1 > best_f1:
                 best_t, best_f1 = t, f1

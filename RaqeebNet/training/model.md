@@ -12,4 +12,4 @@ RaqeebNet fine-tunes **MARBERTv2** (`UBC-NLP/MARBERTv2`), a BERT model for Arabi
 ## How we use it
 MARBERTv2 reads the tweet, and a new classification layer on top gives one yes/no output for each of the 5 training classes (multi-label). The whole model is fine-tuned on our labeled tweets. See `train.py` and `test.py`.
 
-The trained model is called **RaqeebNet-MARBERTv2** and is saved in `training/output/final/RaqeebNet-MARBERTv2/`.
+The trained model is called **RaqeebNet-MARBERTv2** and is saved in `training/output/<TRAINING_ROUND>/RaqeebNet-MARBERTv2/`.

@@ -30,7 +30,8 @@ ANNOTATIONS_FILE = os.path.join(ANNOTATION_DIR, "output", ROUND, "annotations.cs
 READY_DATA_FILE = os.path.join(PREPROCESSING_DIR, "output", ROUND, "ready_data.csv")
 CHARTS_DIR = os.path.join(VISUALIZATION_DIR, "output", ROUND)
 MERGED_DATA_FILE = os.path.join(PREPROCESSING_DIR, "output", ROUND, "merged_data.csv")
-TRAINING_OUTPUT_DIR = os.path.join(TRAINING_DIR, "output", ROUND)
+TRAINING_ROUND = "round_two"
+TRAINING_OUTPUT_DIR = os.path.join(TRAINING_DIR, "output", TRAINING_ROUND)
 MODEL_NAME = "RaqeebNet-MARBERTv2"
 TRAINED_MODEL_DIR = os.path.join(TRAINING_OUTPUT_DIR, MODEL_NAME)
 THRESHOLDS_FILE = os.path.join(TRAINING_OUTPUT_DIR, "thresholds.json")
@@ -42,10 +43,12 @@ TRAIN_CLASSES = ["insult", "religious_offense", "obscenity", "hate_incitement", 
 BERT_MODEL = "UBC-NLP/MARBERTv2"
 MAX_LENGTH = 128
 BATCH_SIZE = 32
-EPOCHS = 4
+EPOCHS = 3             # round one overfit after epoch 2
 LEARNING_RATE = 2e-5
 CLEAN_KEEP = 6000
 SEED = 42
+THRESHOLD_MIN = 0.2    # thresholds are tuned between these two values
+THRESHOLD_MAX = 0.7    # round one picked 0.9 for obscenity and missed most of it
 
 # ---------------- Annotation (LLM) ----------------
 MODEL = "qwen3:30b-a3b-instruct-2507-q4_K_M"
