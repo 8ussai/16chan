@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
 
+	"github.com/8ussai/16chan/backend/db"
 	"github.com/8ussai/16chan/backend/internal/api"
 	"github.com/8ussai/16chan/backend/internal/config"
 )
@@ -29,6 +30,10 @@ func main() {
 		log.Fatal(err)
 	}
 	defer pool.Close()
+
+	if err := db.Setup(ctx, pool); err != nil {
+		log.Fatal(err)
+	}
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", api.Health(pool))
