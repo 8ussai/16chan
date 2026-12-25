@@ -1,6 +1,9 @@
 import { defineConfig, devices } from '@playwright/test'
 
+// The tests start their own servers on their own ports,
+// so they never touch the ones you are working with.
 const url = 'http://localhost:5174'
+const apiUrl = 'http://localhost:8081'
 
 export default defineConfig({
   testDir: './e2e',
@@ -9,8 +12,19 @@ export default defineConfig({
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'phone', use: { ...devices['Pixel 7'] } },
   ],
-  webServer: {
-    command: 'npm run dev -- --port 5174 --strictPort',
-    url,
-  },
+  webServer: [
+    {
+      // The real Go server. Needs the database: docker compose up -d
+      command: 'go run ./cmd/server',
+      cwd: '../backend',
+      env: { PORT: '8081' },
+      url: `${apiUrl}/api/health`,
+      timeout: 120_000,
+    },
+    {
+      command: 'npm run dev -- --port 5174 --strictPort',
+      env: { API_URL: apiUrl },
+      url,
+    },
+  ],
 })

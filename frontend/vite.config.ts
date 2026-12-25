@@ -5,7 +5,7 @@ export default defineConfig({
   plugins: [react()],
   server: {
     // Send API calls to the Go server, so CORS is not needed.
-    proxy: { '/api': 'http://localhost:8080' },
+    proxy: { '/api': process.env.API_URL ?? 'http://localhost:8080' },
   },
   test: {
     environment: 'jsdom',
