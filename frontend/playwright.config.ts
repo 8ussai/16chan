@@ -22,7 +22,8 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      command: 'npm run dev -- --port 5174 --strictPort',
+      // The production build, so it also works while `npm run dev` is running.
+      command: 'npm run build && npm run preview -- --port 5174 --strictPort',
       env: { API_URL: apiUrl },
       url,
     },
