@@ -11,6 +11,7 @@ import (
 	"github.com/8ussai/16chan/backend/db"
 	"github.com/8ussai/16chan/backend/internal/api"
 	"github.com/8ussai/16chan/backend/internal/config"
+	"github.com/8ussai/16chan/backend/internal/store"
 )
 
 func main() {
@@ -37,5 +38,6 @@ func main() {
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", api.Health(pool))
+	mux.HandleFunc("GET /api/topics", api.Topics(store.New(pool)))
 	log.Fatal(http.ListenAndServe(":"+cfg.Port, mux))
 }
