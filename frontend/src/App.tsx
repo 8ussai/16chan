@@ -1,10 +1,13 @@
 import { Route, Routes } from 'react-router'
+import { Layout } from './components/Layout.tsx'
 import { HomePage } from './pages/HomePage.tsx'
 
 export default function App() {
   return (
     <Routes>
-      <Route index element={<HomePage />} />
+      <Route element={<Layout />}>
+        <Route index element={<HomePage />} />
+      </Route>
     </Routes>
   )
 }

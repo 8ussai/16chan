@@ -1,5 +1,225 @@
 :root {
   --navy: #0f1b3d;
+  --navy-card: #1a2850;
+  --navy-raised: #253563;
+  --line: #34467a;
+  --field-line: #7485b8;
   --pink: #ff3d8b;
   --white: #ffffff;
+  --muted: #c3cce6;
+  --radius: 16px;
+
+  color-scheme: dark;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--navy);
+  color: var(--white);
+  font-family: 'IBM Plex Sans Arabic', Tahoma, sans-serif;
+  font-size: 1rem;
+  line-height: 1.7;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 1.75rem;
+  line-height: 1.4;
+}
+
+a {
+  color: var(--pink);
+}
+
+:focus-visible {
+  outline: 3px solid var(--white);
+  outline-offset: 2px;
+}
+
+/* Layout */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--navy);
+  border-block-end: 1px solid var(--line);
+}
+
+.header-inner,
+.main {
+  width: 100%;
+  max-width: 1080px;
+  margin-inline: auto;
+  padding-inline: 16px;
+}
+
+.header-inner {
+  display: flex;
+  align-items: center;
+  min-height: 64px;
+}
+
+.logo {
+  color: var(--white);
+  font-size: 1.5rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.logo span {
+  color: var(--pink);
+}
+
+.main {
+  display: grid;
+  gap: 16px;
+  padding-block: 24px;
+}
+
+.main:focus {
+  outline: none;
+}
+
+.skip-link {
+  position: absolute;
+  inset-block-start: 8px;
+  inset-inline-start: 8px;
+  z-index: 2;
+  padding: 8px 16px;
+  border-radius: 8px;
+  background: var(--white);
+  color: var(--navy);
+  font-weight: 700;
+}
+
+.skip-link:not(:focus) {
+  transform: translateY(-200%);
+}
+
+/* Button: white on pink is only readable when large and bold */
+.button {
+  min-height: 48px;
+  padding: 6px 24px;
+  border: 2px solid var(--pink);
+  border-radius: 999px;
+  background: var(--pink);
+  color: var(--white);
+  font: inherit;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.button-secondary {
+  background: transparent;
+}
+
+.button:hover:not(:disabled) {
+  border-color: var(--white);
+}
+
+.button:disabled {
+  border-color: var(--navy-raised);
+  background: var(--navy-raised);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+/* Card */
+.card {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--navy-card);
+  overflow-wrap: anywhere;
+}
+
+/* Text field */
+.field {
+  display: grid;
+  gap: 6px;
+}
+
+.field label {
+  font-weight: 700;
+}
+
+.field-input {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid var(--field-line);
+  border-radius: 12px;
+  background: var(--navy);
+  color: var(--white);
+  font: inherit;
+}
+
+textarea.field-input {
+  min-height: 140px;
+  resize: vertical;
+}
+
+.field-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.field-input[aria-invalid='true'] {
+  border: 2px solid var(--pink);
+}
+
+.field-error {
+  font-weight: 700;
+}
+
+.field-error::before {
+  content: '⚠ ';
+}
+
+/* Loading, empty and error states */
+.state {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 48px 16px;
+  text-align: center;
+}
+
+.state p {
+  color: var(--muted);
+}
+
+.spinner {
+  width: 36px;
+  height: 36px;
+  border: 4px solid var(--line);
+  border-block-start-color: var(--pink);
+  border-radius: 50%;
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 4s;
+  }
 }
