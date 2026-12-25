@@ -348,8 +348,23 @@ textarea.field-input {
   color: var(--muted);
 }
 
+.timeline a {
+  color: var(--white);
+  text-decoration-color: var(--pink);
+  text-underline-offset: 4px;
+}
+
+.timeline a:hover {
+  color: var(--pink);
+}
+
 .thanks {
   margin-block-start: 12px;
+}
+
+.moot {
+  color: var(--pink);
+  font-weight: 700;
 }
 
 @media (max-width: 520px) {

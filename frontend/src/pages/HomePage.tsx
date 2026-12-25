@@ -23,7 +23,9 @@ export function HomePage() {
         <h2 id="timeline-title">من أين جاءت الفكرة؟</h2>
         <Timeline />
         <p className="thanks">
-          شكرًا على الإلهام: <bdi>2chan</bdi> و<bdi>4chan</bdi> و<bdi>8chan</bdi>.
+          شكرًا على الإلهام: <bdi>2channel</bdi> و<bdi>4chan</bdi> و<bdi>8chan</bdi>.
+          <br />
+          وشكر خاص إلى <bdi className="moot">moot</bdi>، مؤسس <bdi>4chan</bdi>.
         </p>
       </section>
     </div>

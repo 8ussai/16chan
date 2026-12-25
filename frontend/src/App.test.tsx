@@ -53,7 +53,13 @@ test('home shows the introduction, timeline, thanks and footer', () => {
     '8chan',
     '16chan',
   ])
-  expect(timeline.getByText(/شكرًا على الإلهام/)).toBeInTheDocument()
+  expect(timeline.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+    'https://5ch.io/',
+    'https://www.4chan.org/',
+    'https://8ch.net/',
+  ])
+  expect(timeline.getByText(/شكرًا على الإلهام/)).toHaveTextContent('2channel و4chan و8chan')
+  expect(timeline.getByText('moot')).toBeInTheDocument()
   expect(screen.getByRole('contentinfo')).toHaveTextContent(`© ${new Date().getFullYear()} 16chan`)
 })
 
