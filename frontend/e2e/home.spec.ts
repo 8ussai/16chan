@@ -9,7 +9,7 @@ test('shows the real topics and opens one', async ({ page, request }) => {
   expect(topics.length).toBeGreaterThan(0)
 
   await page.goto('/')
-  const links = page.getByRole('region', { name: 'الأقسام' }).getByRole('link')
+  const links = page.getByRole('navigation', { name: 'الأقسام' }).getByRole('link')
   await expect(links).toHaveCount(topics.length)
 
   await links.first().click()
