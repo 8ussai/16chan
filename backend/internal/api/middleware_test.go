@@ -67,3 +67,40 @@ func TestRecoverPanic(t *testing.T) {
 		t.Errorf("expected the panic and the status in the logs, got %q", logs.String())
 	}
 }
+
+func TestRealIP(t *testing.T) {
+	const proxy = "172.28.0.10"
+
+	tests := []struct {
+		name    string
+		trusted string
+		address string
+		header  string
+		want    string
+	}{
+		{"from the proxy", proxy, "172.28.0.10:5000", "1.2.3.4", "1.2.3.4"},
+		{"IPv6 visitor", proxy, "172.28.0.10:5000", "2001:db8::1", "2001:db8::1"},
+		{"fake header from a visitor", proxy, "9.9.9.9:5000", "1.2.3.4", "9.9.9.9"},
+		{"no proxy is trusted", "", "172.28.0.10:5000", "1.2.3.4", "172.28.0.10"},
+		{"no header", proxy, "172.28.0.10:5000", "", "172.28.0.10"},
+		{"not an IP", proxy, "172.28.0.10:5000", "hello", "172.28.0.10"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var got string
+			handler := RealIP(tt.trusted, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				got = clientIP(r)
+			}))
+
+			req := httptest.NewRequest("GET", "/", nil)
+			req.RemoteAddr = tt.address
+			req.Header.Set("X-Real-IP", tt.header)
+			handler.ServeHTTP(httptest.NewRecorder(), req)
+
+			if got != tt.want {
+				t.Errorf("expected %s, got %s", tt.want, got)
+			}
+		})
+	}
+}

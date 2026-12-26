@@ -68,5 +68,7 @@ func run(ctx context.Context) error {
 		return err
 	}
 	log.Println("listening on port", cfg.Port)
-	return serve(ctx, newServer(api.LogRequests(api.RecoverPanic(mux))), listener)
+
+	handler := api.LogRequests(api.RecoverPanic(api.RealIP(cfg.TrustedProxy, mux)))
+	return serve(ctx, newServer(handler), listener)
 }

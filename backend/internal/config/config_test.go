@@ -6,6 +6,7 @@ func TestLoad(t *testing.T) {
 	t.Setenv("DATABASE_URL", "test-url")
 	t.Setenv("PORT", "8080")
 	t.Setenv("RAQEEB_URL", "test-raqeeb")
+	t.Setenv("TRUSTED_PROXY", "172.28.0.10")
 
 	cfg, err := Load()
 	if err != nil {
@@ -20,6 +21,9 @@ func TestLoad(t *testing.T) {
 	}
 	if cfg.RaqeebURL != "test-raqeeb" {
 		t.Errorf("expected RaqeebURL test-raqeeb, got %q", cfg.RaqeebURL)
+	}
+	if cfg.TrustedProxy != "172.28.0.10" {
+		t.Errorf("expected TrustedProxy 172.28.0.10, got %q", cfg.TrustedProxy)
 	}
 }
 

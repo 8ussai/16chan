@@ -2,6 +2,7 @@ package api
 
 import (
 	"log"
+	"net"
 	"net/http"
 	"runtime/debug"
 	"time"
@@ -39,6 +40,18 @@ func RecoverPanic(next http.Handler) http.Handler {
 				writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 			}
 		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+// RealIP reads the visitor's IP from X-Real-IP, but only if the request came from our proxy.
+// Anyone can send this header, so trusting it from others would bypass the rate limit.
+func RealIP(trustedProxy string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		realIP := net.ParseIP(r.Header.Get("X-Real-IP"))
+		if trustedProxy != "" && clientIP(r) == trustedProxy && realIP != nil {
+			r.RemoteAddr = realIP.String()
+		}
 		next.ServeHTTP(w, r)
 	})
 }
