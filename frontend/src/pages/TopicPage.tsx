@@ -4,10 +4,12 @@ import { getTopicThreads, type Thread, type ThreadPage } from '../api/client.ts'
 import { errorMessage, isNotFound } from '../api/errorMessage.ts'
 import { useLoad } from '../api/useLoad.ts'
 import { Button } from '../components/Button.tsx'
+import { NotFound } from '../components/NotFound.tsx'
 import { EmptyState, ErrorState, Loading } from '../components/States.tsx'
 import { ThreadForm } from '../components/ThreadForm.tsx'
 import { ThreadRow } from '../components/ThreadRow.tsx'
 import { useNow } from '../text/useNow.ts'
+import { useTitle } from '../text/useTitle.ts'
 
 export function TopicPage() {
   const { slug = '' } = useParams()
@@ -24,9 +26,9 @@ function Topic({ slug }: { slug: string }) {
   if (state.status === 'error') {
     if (!isNotFound(state.error)) return <ErrorState message={errorMessage(state.error)} onRetry={retry} />
     return (
-      <EmptyState title="هذا القسم غير موجود">
+      <NotFound title="هذا القسم غير موجود">
         <Link to="/">العودة إلى الصفحة الرئيسية</Link>
-      </EmptyState>
+      </NotFound>
     )
   }
 
@@ -51,6 +53,7 @@ function Topic({ slug }: { slug: string }) {
 }
 
 function Feed({ firstPage }: { firstPage: ThreadPage }) {
+  useTitle(firstPage.topic.name)
   const now = useNow()
   const [threads, setThreads] = useState(firstPage.threads)
   const [page, setPage] = useState(firstPage.page)

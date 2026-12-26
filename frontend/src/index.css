@@ -273,6 +273,14 @@ textarea.field-input {
   color: var(--muted);
 }
 
+/* The color comes after ".state p", so it needs the same strength. */
+.state .state-code {
+  color: var(--pink);
+  font-size: 3.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
 .spinner {
   width: 36px;
   height: 36px;

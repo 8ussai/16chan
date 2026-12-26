@@ -5,12 +5,14 @@ import { errorMessage, isNotFound } from '../api/errorMessage.ts'
 import { useLoad } from '../api/useLoad.ts'
 import { useThread } from '../api/useThread.ts'
 import { Card } from '../components/Card.tsx'
+import { NotFound } from '../components/NotFound.tsx'
 import { Post } from '../components/Post.tsx'
 import { ReplyForm } from '../components/ReplyForm.tsx'
-import { EmptyState, ErrorState, Loading } from '../components/States.tsx'
+import { ErrorState, Loading } from '../components/States.tsx'
 import { replyCount } from '../text/count.ts'
 import { timeLeft } from '../text/time.ts'
 import { useNow } from '../text/useNow.ts'
+import { useTitle } from '../text/useTitle.ts'
 
 export function ThreadPage() {
   const { slug = '', id = '' } = useParams()
@@ -26,10 +28,10 @@ function Thread({ slug, id }: { slug: string; id: string }) {
   if (state.status === 'error') {
     if (!isNotFound(state.error)) return <ErrorState message={errorMessage(state.error)} onRetry={retry} />
     return (
-      <EmptyState title="هذا الموضوع اختفى أو غير موجود">
+      <NotFound title="هذا الموضوع اختفى أو غير موجود">
         <p>تختفي المواضيع بعد 48 ساعة من آخر رد.</p>
         <Link to={`/${encodeURIComponent(slug)}`}>العودة إلى القسم</Link>
-      </EmptyState>
+      </NotFound>
     )
   }
 
@@ -39,6 +41,7 @@ function Thread({ slug, id }: { slug: string; id: string }) {
 function ThreadContent(first: ThreadWithReplies) {
   const now = useNow()
   const { thread, replies, gone, addReply } = useThread(first)
+  useTitle(thread.title)
 
   return (
     <div className="thread">

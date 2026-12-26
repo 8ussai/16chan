@@ -214,3 +214,34 @@ test('a new reply appears under the others', async () => {
   expect(replies[1]).toHaveTextContent('رد جديد')
   expect(replies[1]).toHaveTextContent('#2')
 })
+
+test('the tab title follows the page', async () => {
+  const thread7 = { thread: thread(7), replies: [] }
+  answerApi({
+    ...site,
+    [page(1)]: [200, { topic: football, threads: [thread(7)], page: 1, has_more: false }],
+    '/api/threads/7': [200, thread7],
+  })
+  const user = userEvent.setup()
+  openPage('/football')
+
+  await user.click(await screen.findByRole('link', { name: 'موضوع 7' }))
+  await screen.findByRole('heading', { level: 1, name: 'موضوع 7' })
+  expect(document.title).toBe('موضوع 7 - 16chan')
+
+  await user.click(screen.getByRole('link', { name: '/football' }))
+  await screen.findByRole('heading', { level: 1, name: 'كرة القدم' })
+  expect(document.title).toBe('كرة القدم - 16chan')
+
+  await user.click(screen.getByRole('link', { name: /الصفحة الرئيسية/ }))
+  expect(document.title).toBe('16chan')
+})
+
+test('an unknown address shows the 404 page', () => {
+  answerApi(site)
+  openPage('/football/7/more')
+
+  expect(screen.getByRole('heading', { level: 1, name: 'هذه الصفحة غير موجودة' })).toBeInTheDocument()
+  expect(document.title).toBe('هذه الصفحة غير موجودة - 16chan')
+  expect(within(screen.getByRole('main')).getByRole('link')).toHaveAttribute('href', '/')
+})
