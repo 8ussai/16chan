@@ -2,6 +2,9 @@
 RaqeebNet/data/**
 !RaqeebNet/data/**/
 !RaqeebNet/data/**/README.md
+HayaNet/data/**
+!HayaNet/data/**/
+!HayaNet/data/**/README.md
 
 # Python
 __pycache__/
