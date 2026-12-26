@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { formatNumber, replyCount } from './count.ts'
+import { formatNumber, replyCount, secondCount } from './count.ts'
 import { timeAgo, timeLeft } from './time.ts'
 
 const now = Date.parse('2026-12-25T12:00:00Z')
@@ -54,6 +54,15 @@ test.each([
   [103, '103 ردود'],
 ])('reply count: %i', (value, expected) => {
   expect(replyCount(value)).toBe(expected)
+})
+
+test.each([
+  [1, 'ثانية واحدة'],
+  [2, 'ثانيتين'],
+  [5, '5 ثوانٍ'],
+  [30, '30 ثانية'],
+])('seconds: %i', (value, expected) => {
+  expect(secondCount(value)).toBe(expected)
 })
 
 test('separates thousands', () => {

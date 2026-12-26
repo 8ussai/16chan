@@ -1,12 +1,12 @@
 import { vi } from 'vitest'
 
-function answer(status: number, body: unknown) {
-  return new Response(typeof body === 'string' ? body : JSON.stringify(body), { status })
+function answer(status: number, body: unknown, headers?: Record<string, string>) {
+  return new Response(typeof body === 'string' ? body : JSON.stringify(body), { status, headers })
 }
 
 /** Test only: the next API call gets this answer. */
-export function answerFetch(status: number, body: unknown) {
-  return vi.spyOn(globalThis, 'fetch').mockImplementationOnce(async () => answer(status, body))
+export function answerFetch(status: number, body: unknown, headers?: Record<string, string>) {
+  return vi.spyOn(globalThis, 'fetch').mockImplementationOnce(async () => answer(status, body, headers))
 }
 
 /** Test only: the next API call fails as if the connection was lost. */

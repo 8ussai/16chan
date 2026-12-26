@@ -31,6 +31,18 @@ export function replyCount(value: number): string {
   })
 }
 
+/** Used after "بعد": "ثانيتين"، "5 ثوانٍ"، "30 ثانية" */
+export function secondCount(value: number): string {
+  return count(value, {
+    zero: 'لحظة',
+    one: 'ثانية واحدة',
+    two: 'ثانيتين',
+    few: 'ثوانٍ',
+    many: 'ثانية',
+    other: 'ثانية',
+  })
+}
+
 /** 1234 becomes "1,234" */
 export function formatNumber(value: number): string {
   return number.format(value)

@@ -1,0 +1,24 @@
+export const TITLE_LIMIT = 100
+export const BODY_LIMIT = 2000
+
+/** Counts characters like the server does: an emoji is 1, and the spaces around the text are 0. */
+export function textLength(text: string): number {
+  return [...text.trim()].length
+}
+
+/** True when more than half of the letters are Arabic. */
+export function isArabic(text: string): boolean {
+  // ـ only stretches a word, so it is not counted.
+  const letters = text.replaceAll('ـ', '').match(/\p{L}/gu) ?? []
+  const arabic = letters.filter((letter) => /\p{Script=Arabic}/u.test(letter))
+  return arabic.length * 2 > letters.length
+}
+
+/** Returns the Arabic message of the first problem, or undefined when the text can be sent. */
+export function checkText(text: string, limit: number): string | undefined {
+  const length = textLength(text)
+  if (length === 0) return 'هذا الحقل فارغ.'
+  if (length > limit) return `النص أطول من المسموح (${limit} حرف).`
+  if (!isArabic(text)) return 'اكتب بالعربية: يجب أن تكون معظم الحروف عربية.'
+  return undefined
+}

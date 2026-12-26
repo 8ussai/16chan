@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest'
 import { answerFetch, breakFetch } from '../test/fetch.ts'
-import { ApiError, getThread, getTopics, getTopicThreads, getTotalPosts } from './client.ts'
+import { ApiError, createReply, createThread, getThread, getTopics, getTopicThreads, getTotalPosts } from './client.ts'
 import { errorMessage, isNotFound } from './errorMessage.ts'
 
 const football = { slug: 'football', name: 'كرة القدم', description: 'رياضة' }
@@ -69,4 +69,48 @@ test.each([
   { code: 'network', status: 0, expected: false },
 ])('knows if the page does not exist: $code', ({ code, status, expected }) => {
   expect(isNotFound(new ApiError(code, status))).toBe(expected)
+})
+
+test('sends a new thread as JSON', async () => {
+  const fetch = answerFetch(201, { id: 5 })
+  await expect(createThread('football', 'عنوان', 'نص')).resolves.toEqual({ id: 5 })
+
+  const [address, init] = fetch.mock.calls[0]
+  expect(address).toBe('/api/topics/football/threads')
+  expect(init).toMatchObject({ method: 'POST', headers: { 'Content-Type': 'application/json' } })
+  expect(JSON.parse(String(init?.body))).toEqual({ title: 'عنوان', body: 'نص' })
+})
+
+test('sends a new reply as JSON', async () => {
+  const fetch = answerFetch(201, { id: 9 })
+  await expect(createReply(5, 'رد')).resolves.toEqual({ id: 9 })
+  expect(fetch.mock.calls[0][0]).toBe('/api/threads/5/replies')
+  expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({ body: 'رد' })
+})
+
+test('reads the details of an error', async () => {
+  answerFetch(400, { error: 'not_arabic', field: 'title' })
+  await expect(createReply(5, 'x')).rejects.toMatchObject({ code: 'not_arabic', field: 'title' })
+
+  answerFetch(422, { error: 'rejected', labels: ['insult'] })
+  await expect(createReply(5, 'x')).rejects.toMatchObject({ code: 'rejected', labels: ['insult'] })
+
+  answerFetch(429, { error: 'rate_limited' }, { 'Retry-After': '30' })
+  await expect(createReply(5, 'x')).rejects.toMatchObject({ code: 'rate_limited', retryAfter: 30 })
+})
+
+test.each([
+  ['invalid_input', {}, 'النص فارغ أو أطول من المسموح.'],
+  ['not_arabic', {}, 'اكتب بالعربية: يجب أن تكون معظم الحروف عربية.'],
+  ['not_found', {}, 'لا يمكن النشر هنا، فقد اختفى الموضوع أو القسم.'],
+  ['rejected', { labels: ['insult'] }, 'لم يُنشر النص، فقد يحتوي على: سبّ وشتم.'],
+  ['rejected', { labels: ['insult', 'obscenity'] }, 'لم يُنشر النص، فقد يحتوي على: سبّ وشتم، فحش ومحتوى جنسي.'],
+  ['rejected', { labels: ['new_label'] }, 'لم يُنشر النص لأنه يخالف القواعد.'],
+  ['rate_limited', { retryAfter: 30 }, 'أنت تنشر بسرعة. حاول بعد 30 ثانية.'],
+  ['rate_limited', {}, 'أنت تنشر بسرعة. انتظر قليلًا ثم حاول مرة أخرى.'],
+  ['moderation_unavailable', {}, 'فحص النصوص متوقف الآن، ولا يمكن النشر بدونه. حاول بعد قليل.'],
+  ['internal', {}, 'حدثت مشكلة في الخادم. حاول بعد قليل.'],
+  ['network', {}, 'تعذر الاتصال بالخادم. تحقق من اتصالك بالإنترنت.'],
+])('has an Arabic message for %s %o', (code, details, expected) => {
+  expect(errorMessage(new ApiError(code, 0, details))).toBe(expected)
 })
