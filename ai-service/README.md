@@ -1,0 +1,21 @@
+# ai-service
+
+Serves the AI models to the Go backend. Each model has its own file in `models/` and its own URL.
+
+| URL | Model | Answer |
+|-----|-------|--------|
+| `GET /health` | | `{"status": "ok"}` |
+| `POST /moderate` | RaqeebNet | `{"results": [{"clean": false, "labels": ["insult"]}]}` |
+
+Run these from `ai-service/`:
+
+```
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+
+uvicorn main:app --port 8000
+pytest
+```
+
+The model is read from `RaqeebNet/training/output/round_two/`. To use another round, set `RAQEEBNET_DIR` to its folder.
