@@ -113,3 +113,75 @@ func (s *Store) GetThread(ctx context.Context, id int64) (Thread, []Reply, error
 	}
 	return thread, replies, nil
 }
+
+func (s *Store) CreateThread(ctx context.Context, slug, title, body string) (Thread, error) {
+	const query = `
+		INSERT INTO threads (topic_id, title, body)
+		SELECT id, $2, $3
+		FROM topics
+		WHERE slug = $1 AND is_active
+		RETURNING id, title, body, created_at, last_activity_at,
+		          last_activity_at + interval '48 hours'
+	`
+
+	var t Thread
+	err := s.pool.QueryRow(ctx, query, slug, title, body).Scan(
+		&t.ID,
+		&t.Title,
+		&t.Body,
+		&t.CreatedAt,
+		&t.LastActivityAt,
+		&t.ExpiresAt,
+	)
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return Thread{}, ErrNotFound
+		}
+		return Thread{}, err
+	}
+
+	t.TopicSlug = slug
+	t.toUTC()
+	return t, nil
+}
+
+func (s *Store) CreateReply(ctx context.Context, threadID int64, body string) (Reply, error) {
+	const updateThread = `
+		UPDATE threads th
+		SET last_activity_at = now()
+		FROM topics t
+		WHERE t.id = th.topic_id
+		  AND th.id = $1
+		  AND t.is_active
+		  AND th.last_activity_at > now() - interval '48 hours'
+	`
+	const insertReply = `
+		INSERT INTO replies (thread_id, body)
+		VALUES ($1, $2)
+		RETURNING id, thread_id, body, created_at
+	`
+
+	var reply Reply
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		result, err := tx.Exec(ctx, updateThread, threadID)
+		if err != nil {
+			return err
+		}
+		if result.RowsAffected() == 0 {
+			return ErrNotFound
+		}
+
+		return tx.QueryRow(ctx, insertReply, threadID, body).Scan(
+			&reply.ID,
+			&reply.ThreadID,
+			&reply.Body,
+			&reply.CreatedAt,
+		)
+	})
+	if err != nil {
+		return Reply{}, err
+	}
+
+	reply.CreatedAt = reply.CreatedAt.UTC()
+	return reply, nil
+}

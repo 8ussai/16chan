@@ -216,3 +216,162 @@ func TestHiddenTopicHidesItsThreads(t *testing.T) {
 		t.Errorf("expected ErrNotFound for a thread in a hidden topic, got %v", err)
 	}
 }
+
+func hideTestTopic(t *testing.T, pool *pgxpool.Pool) {
+	t.Helper()
+	_, err := pool.Exec(context.Background(), `UPDATE topics SET is_active = FALSE WHERE slug = $1`, testSlug)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+// threadState reads a thread straight from the database, even if it is expired.
+func threadState(t *testing.T, pool *pgxpool.Pool, id int64) (replies int, lastActivity time.Time) {
+	t.Helper()
+	err := pool.QueryRow(context.Background(), `
+		SELECT (SELECT count(*) FROM replies WHERE thread_id = $1), last_activity_at
+		FROM threads WHERE id = $1`, id).Scan(&replies, &lastActivity)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return replies, lastActivity
+}
+
+func TestCreateThread(t *testing.T) {
+	ctx := context.Background()
+	pool := newTestPool(t)
+	newTestTopic(t, pool)
+	st := New(pool)
+
+	created, err := st.CreateThread(ctx, testSlug, "العنوان", "النص")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if created.TopicSlug != testSlug || created.Title != "العنوان" || created.Body != "النص" {
+		t.Errorf("unexpected thread: %+v", created)
+	}
+	if got := created.ExpiresAt.Sub(created.LastActivityAt); got != 48*time.Hour {
+		t.Errorf("expected the thread to expire after 48h, got %v", got)
+	}
+
+	saved, replies, err := st.GetThread(ctx, created.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if saved != created {
+		t.Errorf("the saved thread is different:\n got %+v\nwant %+v", saved, created)
+	}
+	if len(replies) != 0 {
+		t.Errorf("expected no replies, got %d", len(replies))
+	}
+}
+
+func TestCreateThreadRefused(t *testing.T) {
+	ctx := context.Background()
+	pool := newTestPool(t)
+	newTestTopic(t, pool)
+	st := New(pool)
+
+	if _, err := st.CreateThread(ctx, "test-missing", "عنوان", "نص"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("missing topic: expected ErrNotFound, got %v", err)
+	}
+
+	hideTestTopic(t, pool)
+	if _, err := st.CreateThread(ctx, testSlug, "عنوان", "نص"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("hidden topic: expected ErrNotFound, got %v", err)
+	}
+
+	var count int
+	err := pool.QueryRow(ctx, `
+		SELECT count(*) FROM threads th JOIN topics t ON t.id = th.topic_id WHERE t.slug = $1`,
+		testSlug).Scan(&count)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if count != 0 {
+		t.Errorf("expected nothing to be saved, got %d threads", count)
+	}
+}
+
+func TestCreateReplyExtendsTheThread(t *testing.T) {
+	ctx := context.Background()
+	pool := newTestPool(t)
+	newTestTopic(t, pool)
+	st := New(pool)
+
+	id := addThread(t, pool, "47 hours", 47*time.Hour)
+	other := addThread(t, pool, "other", time.Hour)
+	_, otherBefore := threadState(t, pool, other)
+
+	created, err := st.CreateReply(ctx, id, "رد")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if created.ThreadID != id || created.Body != "رد" {
+		t.Errorf("unexpected reply: %+v", created)
+	}
+
+	thread, replies, err := st.GetThread(ctx, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(replies) != 1 || replies[0] != created {
+		t.Errorf("expected only the new reply, got %+v", replies)
+	}
+	if !thread.LastActivityAt.Equal(created.CreatedAt) {
+		t.Errorf("expected the last activity to be the reply at %v, got %v", created.CreatedAt, thread.LastActivityAt)
+	}
+
+	if _, otherAfter := threadState(t, pool, other); !otherAfter.Equal(otherBefore) {
+		t.Error("a reply must not change other threads")
+	}
+}
+
+func TestCreateReplyRefused(t *testing.T) {
+	ctx := context.Background()
+	pool := newTestPool(t)
+	newTestTopic(t, pool)
+	st := New(pool)
+
+	active := addThread(t, pool, "active", time.Hour)
+	expired := addThread(t, pool, "expired", 49*time.Hour)
+	_, expiredBefore := threadState(t, pool, expired)
+
+	if _, err := st.CreateReply(ctx, expired, "رد"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("expired thread: expected ErrNotFound, got %v", err)
+	}
+	replies, expiredAfter := threadState(t, pool, expired)
+	if replies != 0 || !expiredAfter.Equal(expiredBefore) {
+		t.Error("the expired thread must not change")
+	}
+
+	if _, err := st.CreateReply(ctx, 0, "رد"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("missing thread: expected ErrNotFound, got %v", err)
+	}
+
+	hideTestTopic(t, pool)
+	if _, err := st.CreateReply(ctx, active, "رد"); !errors.Is(err, ErrNotFound) {
+		t.Errorf("hidden topic: expected ErrNotFound, got %v", err)
+	}
+	if replies, _ := threadState(t, pool, active); replies != 0 {
+		t.Error("a thread in a hidden topic must not get the reply")
+	}
+}
+
+func TestCreateReplyUndoesTheUpdateWhenItFails(t *testing.T) {
+	pool := newTestPool(t)
+	newTestTopic(t, pool)
+
+	id := addThread(t, pool, "thread", time.Hour)
+	_, before := threadState(t, pool, id)
+
+	// Postgres refuses \x00 in a text, so the insert fails after the update.
+	if _, err := New(pool).CreateReply(context.Background(), id, "نص\x00"); err == nil {
+		t.Fatal("expected an error, got nil")
+	}
+
+	if _, after := threadState(t, pool, id); !after.Equal(before) {
+		t.Error("the last activity must not change when the reply is not saved")
+	}
+}
