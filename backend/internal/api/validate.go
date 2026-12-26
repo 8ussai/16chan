@@ -28,20 +28,19 @@ func checkText(cleaned string, limit int) error {
 		return errors.New("invalid_input")
 	}
 
-	var letters, arabic int
+	hasArabic := false
 	for _, r := range cleaned {
-		if r == 'ـ' {
+		// Numbers, symbols and emoji are fine, and ـ only stretches a word.
+		if !unicode.IsLetter(r) || r == 'ـ' {
 			continue
 		}
-		if unicode.IsLetter(r) {
-			letters++
-			if unicode.Is(unicode.Arabic, r) {
-				arabic++
-			}
+		if !unicode.Is(unicode.Arabic, r) {
+			return errors.New("not_arabic")
 		}
+		hasArabic = true
 	}
 
-	if arabic*2 <= letters {
+	if !hasArabic {
 		return errors.New("not_arabic")
 	}
 
