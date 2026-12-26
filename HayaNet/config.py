@@ -30,7 +30,9 @@ MODEL_FILE = os.path.join(TRAINING_OUTPUT_DIR, "HayaNet.pt")
 THRESHOLD_FILE = os.path.join(TRAINING_OUTPUT_DIR, "threshold.json")
 HISTORY_FILE = os.path.join(TRAINING_OUTPUT_DIR, "history.csv")
 TEST_REPORT_FILE = os.path.join(TRAINING_OUTPUT_DIR, "test_report.txt")
+PREDICTIONS_FILE = os.path.join(TRAINING_OUTPUT_DIR, "predictions.csv")
 MISTAKES_FILE = os.path.join(TRAINING_OUTPUT_DIR, "mistakes.csv")
+CHARTS_DIR = os.path.join(ROOT, "visualization", "output", TRAINING_ROUND)
 
 IMAGE_SIZE = 224
 FILTERS = [32, 64, 128, 256, 256]  # one block for each number

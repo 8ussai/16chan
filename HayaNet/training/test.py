@@ -9,8 +9,8 @@ import torch
 from sklearn.metrics import classification_report, confusion_matrix
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from config import (BLOCKED_CLASSES, CLASSES, MISTAKES_FILE, MODEL_FILE, SPLIT_FILE, TEST_REPORT_FILE,
-                    THRESHOLD_FILE)
+from config import (BLOCKED_CLASSES, CLASSES, MISTAKES_FILE, MODEL_FILE, PREDICTIONS_FILE, SPLIT_FILE,
+                    TEST_REPORT_FILE, THRESHOLD_FILE)
 from model import blocked_score, load_model, make_loader, predict
 
 
@@ -61,6 +61,7 @@ def main():
     print(report)
     with open(TEST_REPORT_FILE, "w", encoding="utf-8") as f:
         f.write(report)
+    results.to_csv(PREDICTIONS_FILE, index=False, encoding="utf-8-sig")
     find_mistakes(results).to_csv(MISTAKES_FILE, index=False, encoding="utf-8-sig")
     print("Saved to:", os.path.dirname(TEST_REPORT_FILE))
 

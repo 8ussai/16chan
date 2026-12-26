@@ -11,6 +11,7 @@ from PIL import Image
 import model as model_file
 import test as test_file
 import train as train_file
+import visualize as visualize_file
 from config import CLASSES
 from model import HayaNet, blocked_score, make_square, make_transform
 from train import choose_threshold
@@ -81,7 +82,7 @@ def test_report_and_mistakes():
     assert test_file.find_mistakes(results)["file"].tolist() == ["g", "d", "b"]
 
 
-def test_train_then_test(tmp_path, monkeypatch):
+def test_train_test_and_charts(tmp_path, monkeypatch):
     """The whole thing, with small pictures: each class has its own color."""
     rows = []
     for name, color in zip(CLASSES, COLORS):
@@ -97,17 +98,22 @@ def test_train_then_test(tmp_path, monkeypatch):
         "IMAGES_DIR": str(tmp_path), "SPLIT_FILE": str(tmp_path / "split.csv"), "TRAINING_OUTPUT_DIR": str(out),
         "MODEL_FILE": str(out / "m.pt"), "THRESHOLD_FILE": str(out / "t.json"), "HISTORY_FILE": str(out / "h.csv"),
         "TEST_REPORT_FILE": str(out / "r.txt"), "MISTAKES_FILE": str(out / "mistakes.csv"),
+        "PREDICTIONS_FILE": str(out / "predictions.csv"), "CHARTS_DIR": str(out / "charts"),
         "IMAGE_SIZE": 32, "BATCH_SIZE": 10, "LOADER_WORKERS": 0, "EPOCHS": 15, "PATIENCE": 15,
     }
-    for file in (model_file, train_file, test_file):
+    for file in (model_file, train_file, test_file, visualize_file):
         for name, value in settings.items():
             if hasattr(file, name):
                 monkeypatch.setattr(file, name, value)
 
     train_file.main()
     test_file.main()
+    visualize_file.main()
 
     assert 0 < json.loads((out / "t.json").read_text())["threshold"] < 1
     assert pd.read_csv(out / "h.csv")["val_accuracy"].max() == 1
     assert "Porn and hentai caught: 100.0%" in (out / "r.txt").read_text()
     assert len(pd.read_csv(out / "mistakes.csv")) == 0
+    assert len(pd.read_csv(out / "predictions.csv")) == 20
+    assert {path.name for path in (out / "charts").iterdir()} == {
+        "split_counts.png", "history.png", "confusion_matrix.png", "blocked_by_class.png", "scores.png"}

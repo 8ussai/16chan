@@ -6,4 +6,5 @@ scikit-learn
 pillow
 numpy
 pandas
+matplotlib
 pytest
