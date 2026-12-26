@@ -390,3 +390,131 @@ textarea.field-input {
   color: var(--pink);
   font-weight: 700;
 }
+
+/* Threads */
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.meta strong {
+  color: var(--white);
+}
+
+.feed,
+.thread {
+  width: 100%;
+  max-width: 720px;
+  min-width: 0;
+  margin-inline: auto;
+}
+
+.feed {
+  margin-block: 0;
+  padding: 0;
+  border-block-start: 1px solid var(--line);
+  list-style: none;
+}
+
+.feed-end {
+  justify-self: center;
+}
+
+.thread-row {
+  position: relative;
+  padding: 14px 8px;
+  border-block-end: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.thread-row:hover {
+  background: var(--navy-card);
+}
+
+.thread-row h2 {
+  font-size: 1.125rem;
+  line-height: 1.5;
+}
+
+.thread-row h2 a {
+  color: var(--white);
+  text-decoration: none;
+}
+
+/* The whole row opens the thread. */
+.thread-row h2 a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+.thread-row:hover h2 a {
+  color: var(--pink);
+}
+
+.thread-row h2 a:focus-visible {
+  outline: none;
+}
+
+.thread-row h2 a:focus-visible::after {
+  outline: 3px solid var(--white);
+  outline-offset: -3px;
+}
+
+.thread-preview {
+  display: -webkit-box;
+  margin-block: 2px 6px;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.thread {
+  display: grid;
+  gap: 16px;
+}
+
+.thread-topic {
+  justify-self: start;
+  font-weight: 700;
+}
+
+.thread-main h1 {
+  font-size: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.thread-main .post-body {
+  font-size: 1.0625rem;
+}
+
+.post-body {
+  margin-block-start: 6px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.thread section h2 {
+  margin-block-end: 12px;
+  padding-block-end: 4px;
+  border-block-end: 1px solid var(--line);
+  font-size: 1.125rem;
+}
+
+.replies {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reply {
+  padding: 10px 14px;
+  border-radius: 10px;
+}

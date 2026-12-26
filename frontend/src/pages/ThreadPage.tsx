@@ -1,0 +1,69 @@
+import { useCallback } from 'react'
+import { Link, useParams } from 'react-router'
+import { getThread, type ThreadWithReplies } from '../api/client.ts'
+import { errorMessage, isNotFound } from '../api/errorMessage.ts'
+import { useLoad } from '../api/useLoad.ts'
+import { Card } from '../components/Card.tsx'
+import { Post } from '../components/Post.tsx'
+import { EmptyState, ErrorState, Loading } from '../components/States.tsx'
+import { replyCount } from '../text/count.ts'
+import { timeLeft } from '../text/time.ts'
+import { useNow } from '../text/useNow.ts'
+
+export function ThreadPage() {
+  const { slug = '', id = '' } = useParams()
+  // The key starts from zero when the visitor moves to another thread.
+  return <Thread key={id} slug={slug} id={id} />
+}
+
+function Thread({ slug, id }: { slug: string; id: string }) {
+  const load = useCallback((signal: AbortSignal) => getThread(id, signal), [id])
+  const { state, retry } = useLoad(load)
+
+  if (state.status === 'loading') return <Loading />
+  if (state.status === 'error') {
+    if (!isNotFound(state.error)) return <ErrorState message={errorMessage(state.error)} onRetry={retry} />
+    return (
+      <EmptyState title="هذا الموضوع اختفى أو غير موجود">
+        <p>تختفي المواضيع بعد 48 ساعة من آخر رد.</p>
+        <Link to={`/${encodeURIComponent(slug)}`}>العودة إلى القسم</Link>
+      </EmptyState>
+    )
+  }
+
+  return <ThreadContent {...state.data} />
+}
+
+function ThreadContent({ thread, replies }: ThreadWithReplies) {
+  const now = useNow()
+
+  return (
+    <div className="thread">
+      <Link to={`/${encodeURIComponent(thread.topic_slug)}`} dir="ltr" className="thread-topic">
+        /{thread.topic_slug}
+      </Link>
+
+      <article className="thread-main">
+        <h1 dir="auto">{thread.title}</h1>
+        <Post body={thread.body} createdAt={thread.created_at} now={now}>
+          <span>{timeLeft(thread.expires_at, now)}</span>
+        </Post>
+      </article>
+
+      <section aria-labelledby="replies-title">
+        <h2 id="replies-title">{replyCount(replies.length)}</h2>
+        <ol className="replies">
+          {replies.map((reply, index) => (
+            <li key={reply.id}>
+              <Card className="reply">
+                <Post body={reply.body} createdAt={reply.created_at} now={now}>
+                  <span dir="ltr">#{index + 1}</span>
+                </Post>
+              </Card>
+            </li>
+          ))}
+        </ol>
+      </section>
+    </div>
+  )
+}

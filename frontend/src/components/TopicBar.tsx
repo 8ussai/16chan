@@ -1,9 +1,10 @@
 import { Fragment } from 'react'
 import { NavLink } from 'react-router'
-import type { Topics } from '../api/useTopics.ts'
+import type { Topic } from '../api/client.ts'
+import type { Loaded } from '../api/useLoad.ts'
 
 /** The line of topics at the top of every page: [ /football · /movies ] */
-export function TopicBar({ topics: { state, retry } }: { topics: Topics }) {
+export function TopicBar({ topics: { state, retry } }: { topics: Loaded<Topic[]> }) {
   if (state.status === 'loading') return <p className="topic-bar-note">جارٍ تحميل الأقسام…</p>
 
   if (state.status === 'error') {

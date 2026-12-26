@@ -1,15 +1,20 @@
 import { useEffect, useState } from 'react'
 
-type LoadState<T> =
+export type LoadState<T> =
   | { status: 'loading' }
   | { status: 'error'; error: unknown }
   | { status: 'ready'; data: T }
 
+export type Loaded<T> = {
+  state: LoadState<T>
+  retry: () => void
+}
+
 /**
  * Loads data when the component appears, and again when `retry` is called.
- * `load` must keep the same identity between renders.
+ * `load` must keep the same identity between renders: use useCallback.
  */
-export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>) {
+export function useLoad<T>(load: (signal: AbortSignal) => Promise<T>): Loaded<T> {
   const [state, setState] = useState<LoadState<T>>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
 

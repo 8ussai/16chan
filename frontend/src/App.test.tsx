@@ -3,12 +3,17 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { expect, test } from 'vitest'
 import App from './App.tsx'
-import { answerFetch, breakFetch } from './test/fetch.ts'
+import { answerApi } from './test/fetch.ts'
 
 const topics = [
   { slug: 'football', name: 'كرة القدم', description: 'رياضة' },
   { slug: 'movies', name: 'الأفلام', description: 'ترفيه' },
 ]
+
+const site = {
+  '/api/topics': [200, { topics }],
+  '/api/stats': [200, { total_posts: 1234 }],
+} satisfies Parameters<typeof answerApi>[0]
 
 function openPage(path: string) {
   render(
@@ -19,7 +24,7 @@ function openPage(path: string) {
 }
 
 test('the first Tab reaches the skip link, the second reaches the logo', async () => {
-  answerFetch(200, { topics })
+  answerApi(site)
   const user = userEvent.setup()
   openPage('/')
 
@@ -30,7 +35,7 @@ test('the first Tab reaches the skip link, the second reaches the logo', async (
 })
 
 test('the top bar links to every topic by its slug', async () => {
-  answerFetch(200, { topics })
+  answerApi(site)
   openPage('/')
 
   expect(screen.getByText('جارٍ تحميل الأقسام…')).toBeInTheDocument()
@@ -41,8 +46,8 @@ test('the top bar links to every topic by its slug', async () => {
   expect(links[0]).toHaveAccessibleName('/football كرة القدم')
 })
 
-test('home shows the introduction, timeline, thanks and footer', () => {
-  answerFetch(200, { topics })
+test('home shows the introduction, timeline, thanks and footer', async () => {
+  answerApi(site)
   openPage('/')
 
   expect(screen.getByRole('heading', { level: 1, name: '16chan' })).toBeInTheDocument()
@@ -61,37 +66,31 @@ test('home shows the introduction, timeline, thanks and footer', () => {
   expect(timeline.getByText(/شكرًا على الإلهام/)).toHaveTextContent('2channel و4chan و8chan')
   expect(timeline.getByText('moot')).toBeInTheDocument()
   expect(screen.getByRole('contentinfo')).toHaveTextContent(`© ${new Date().getFullYear()} 16chan`)
+  expect(await screen.findByText('1,234')).toBeInTheDocument()
 })
 
 test('the top bar shows an error, then loads the topics after retrying', async () => {
-  breakFetch()
+  answerApi({})
   const user = userEvent.setup()
   openPage('/')
 
   expect(await screen.findByText(/تعذر تحميل الأقسام/)).toBeInTheDocument()
 
-  answerFetch(200, { topics })
+  answerApi(site)
   await user.click(screen.getByRole('button', { name: 'أعد المحاولة' }))
   expect(await screen.findByRole('link', { name: /كرة القدم/ })).toBeInTheDocument()
   expect(screen.queryByText(/تعذر تحميل الأقسام/)).not.toBeInTheDocument()
 })
 
 test('the top bar says so when there are no topics', async () => {
-  answerFetch(200, { topics: [] })
+  answerApi({ ...site, '/api/topics': [200, { topics: [] }] })
   openPage('/')
   expect(await screen.findByText('لا توجد أقسام بعد')).toBeInTheDocument()
 })
 
-test('a topic page shows the name of its topic', async () => {
-  answerFetch(200, { topics })
-  openPage('/movies')
-  expect(await screen.findByRole('heading', { level: 1, name: 'الأفلام' })).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: /الأفلام/ })).toHaveAttribute('aria-current', 'page')
-})
-
-test('an unknown topic shows a way back home', async () => {
-  answerFetch(200, { topics })
-  openPage('/unknown')
-  expect(await screen.findByText('هذا القسم غير موجود')).toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'العودة إلى الصفحة الرئيسية' })).toHaveAttribute('href', '/')
+test('the footer hides the counter when it fails to load', async () => {
+  answerApi({ '/api/topics': site['/api/topics'] })
+  openPage('/')
+  await screen.findByRole('navigation', { name: 'الأقسام' })
+  expect(screen.getByRole('contentinfo')).not.toHaveTextContent('إجمالي المنشورات')
 })

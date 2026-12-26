@@ -1,8 +1,9 @@
 import { Link } from 'react-router'
-import type { Topics } from '../api/useTopics.ts'
+import type { Topic } from '../api/client.ts'
+import type { Loaded } from '../api/useLoad.ts'
 import { TopicBar } from './TopicBar.tsx'
 
-export function Header({ topics }: { topics: Topics }) {
+export function Header({ topics }: { topics: Loaded<Topic[]> }) {
   return (
     <header className="header">
       <div className="header-inner">
