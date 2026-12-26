@@ -1,0 +1,61 @@
+import { expect, test } from 'vitest'
+import { formatNumber, replyCount } from './count.ts'
+import { timeAgo, timeLeft } from './time.ts'
+
+const now = Date.parse('2026-12-25T12:00:00Z')
+const SECOND = 1000
+const MINUTE = 60 * SECOND
+const HOUR = 60 * MINUTE
+const DAY = 24 * HOUR
+
+const at = (time: number) => new Date(time).toISOString()
+
+test.each([
+  [-5 * SECOND, 'الآن'], // the visitor's clock can be a little behind the server
+  [59 * SECOND, 'الآن'],
+  [MINUTE, 'قبل دقيقة واحدة'],
+  [2 * MINUTE, 'قبل دقيقتين'],
+  [5 * MINUTE, 'قبل 5 دقائق'],
+  [11 * MINUTE, 'قبل 11 دقيقة'],
+  [HOUR - 1, 'قبل 59 دقيقة'],
+  [HOUR, 'قبل ساعة واحدة'],
+  [2 * HOUR, 'قبل ساعتين'],
+  [3 * HOUR, 'قبل 3 ساعات'],
+  [DAY - 1, 'قبل 23 ساعة'],
+  [DAY, 'قبل يوم واحد'],
+  [2 * DAY, 'قبل يومين'],
+  [12 * DAY, 'قبل 12 يومًا'],
+])('time ago: %i ms', (age, expected) => {
+  expect(timeAgo(at(now - age), now)).toBe(expected)
+})
+
+test.each([
+  [-SECOND, 'انتهى'],
+  [0, 'انتهى'],
+  [30 * SECOND, 'يختفي خلال أقل من دقيقة'],
+  [2 * MINUTE, 'يختفي خلال دقيقتين'],
+  [HOUR, 'يختفي خلال ساعة واحدة'],
+  [10 * HOUR, 'يختفي خلال 10 ساعات'],
+  [48 * HOUR - 1, 'يختفي خلال 47 ساعة'],
+])('time left: %i ms', (left, expected) => {
+  expect(timeLeft(at(now + left), now)).toBe(expected)
+})
+
+test.each([
+  [0, 'لا ردود'],
+  [1, 'رد واحد'],
+  [2, 'ردان'],
+  [3, '3 ردود'],
+  [10, '10 ردود'],
+  [11, '11 ردًا'],
+  [99, '99 ردًا'],
+  [100, '100 رد'],
+  [102, '102 رد'],
+  [103, '103 ردود'],
+])('reply count: %i', (value, expected) => {
+  expect(replyCount(value)).toBe(expected)
+})
+
+test('separates thousands', () => {
+  expect(formatNumber(1234567)).toBe('1,234,567')
+})

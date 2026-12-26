@@ -1,0 +1,37 @@
+const plural = new Intl.PluralRules('ar')
+const number = new Intl.NumberFormat('ar-u-nu-latn')
+
+type Forms = {
+  zero: string
+  one: string
+  two: string
+  /** 3 to 10 */
+  few: string
+  /** 11 to 99 */
+  many: string
+  /** 100, 101, 102, 200... */
+  other: string
+}
+
+function count(value: number, forms: Forms): string {
+  const form = plural.select(value)
+  if (form === 'zero' || form === 'one' || form === 'two') return forms[form]
+  return `${number.format(value)} ${forms[form]}`
+}
+
+/** "لا ردود"، "رد واحد"، "ردان"، "3 ردود"، "11 ردًا"، "100 رد" */
+export function replyCount(value: number): string {
+  return count(value, {
+    zero: 'لا ردود',
+    one: 'رد واحد',
+    two: 'ردان',
+    few: 'ردود',
+    many: 'ردًا',
+    other: 'رد',
+  })
+}
+
+/** 1234 becomes "1,234" */
+export function formatNumber(value: number): string {
+  return number.format(value)
+}
