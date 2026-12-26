@@ -1,10 +1,11 @@
 import { useCallback, useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { getTopicThreads, type Thread, type ThreadPage } from '../api/client.ts'
 import { errorMessage, isNotFound } from '../api/errorMessage.ts'
 import { useLoad } from '../api/useLoad.ts'
 import { Button } from '../components/Button.tsx'
 import { EmptyState, ErrorState, Loading } from '../components/States.tsx'
+import { ThreadForm } from '../components/ThreadForm.tsx'
 import { ThreadRow } from '../components/ThreadRow.tsx'
 import { useNow } from '../text/useNow.ts'
 
@@ -15,6 +16,7 @@ export function TopicPage() {
 }
 
 function Topic({ slug }: { slug: string }) {
+  const navigate = useNavigate()
   const loadFirstPage = useCallback((signal: AbortSignal) => getTopicThreads(slug, 1, signal), [slug])
   const { state, retry } = useLoad(loadFirstPage)
 
@@ -36,6 +38,13 @@ function Topic({ slug }: { slug: string }) {
         <h1>{topic.name}</h1>
         <p>{topic.description}</p>
       </div>
+      <details className="new-thread">
+        <summary>موضوع جديد</summary>
+        <ThreadForm
+          slug={topic.slug}
+          onCreated={(thread) => navigate(`/${encodeURIComponent(thread.topic_slug)}/${thread.id}`)}
+        />
+      </details>
       <Feed firstPage={state.data} />
     </>
   )

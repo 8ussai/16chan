@@ -240,6 +240,18 @@ textarea.field-input {
   border: 2px solid var(--pink);
 }
 
+.field-counter {
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+.field-counter-over {
+  color: var(--white);
+  font-weight: 700;
+  text-decoration: underline 2px var(--pink);
+}
+
 .field-error {
   font-weight: 700;
 }
@@ -517,4 +529,48 @@ textarea.field-input {
 .reply {
   padding: 10px 14px;
   border-radius: 10px;
+}
+
+/* Forms */
+.post-form {
+  display: grid;
+  gap: 12px;
+}
+
+.post-form .button {
+  justify-self: start;
+}
+
+.new-thread {
+  width: 100%;
+  max-width: 720px;
+  min-width: 0;
+  margin-inline: auto;
+}
+
+/* Looks like the main button. Opening it does not lose the text. */
+.new-thread summary {
+  width: fit-content;
+  margin-inline: auto;
+  padding: 6px 24px;
+  border: 2px solid var(--pink);
+  border-radius: 999px;
+  background: var(--pink);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+
+.new-thread summary::-webkit-details-marker {
+  display: none;
+}
+
+.new-thread summary:hover {
+  border-color: var(--white);
+}
+
+.new-thread[open] summary {
+  margin-block-end: 16px;
+  background: transparent;
 }

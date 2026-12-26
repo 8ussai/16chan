@@ -1,10 +1,11 @@
-import { useCallback } from 'react'
+import { useCallback, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { getThread, type ThreadWithReplies } from '../api/client.ts'
 import { errorMessage, isNotFound } from '../api/errorMessage.ts'
 import { useLoad } from '../api/useLoad.ts'
 import { Card } from '../components/Card.tsx'
 import { Post } from '../components/Post.tsx'
+import { ReplyForm } from '../components/ReplyForm.tsx'
 import { EmptyState, ErrorState, Loading } from '../components/States.tsx'
 import { replyCount } from '../text/count.ts'
 import { timeLeft } from '../text/time.ts'
@@ -34,8 +35,9 @@ function Thread({ slug, id }: { slug: string; id: string }) {
   return <ThreadContent {...state.data} />
 }
 
-function ThreadContent({ thread, replies }: ThreadWithReplies) {
+function ThreadContent({ thread, replies: firstReplies }: ThreadWithReplies) {
   const now = useNow()
+  const [replies, setReplies] = useState(firstReplies)
 
   return (
     <div className="thread">
@@ -64,6 +66,8 @@ function ThreadContent({ thread, replies }: ThreadWithReplies) {
           ))}
         </ol>
       </section>
+
+      <ReplyForm threadId={thread.id} onCreated={(reply) => setReplies((current) => [...current, reply])} />
     </div>
   )
 }
