@@ -8,7 +8,7 @@ pytestmark = pytest.mark.skipif(
 )
 
 CLEAN = "اليوم الطقس جميل والمباراة كانت ممتعة جدا مع الاصدقاء. "
-INSULT = "يا ابن الكلب"
+INSULT = "يا ابن الكلب يا شرموط"
 
 
 @pytest.fixture(scope="module")
