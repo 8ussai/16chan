@@ -36,8 +36,13 @@ func main() {
 		log.Fatal(err)
 	}
 
+	st := store.New(pool)
+
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", api.Health(pool))
-	mux.HandleFunc("GET /api/topics", api.Topics(store.New(pool)))
+	mux.HandleFunc("GET /api/topics", api.Topics(st))
+	mux.HandleFunc("GET /api/stats", api.Stats(st))
+	mux.HandleFunc("GET /api/topics/{slug}/threads", api.TopicThreads(st))
+	mux.HandleFunc("GET /api/threads/{id}", api.GetThread(st))
 	log.Fatal(http.ListenAndServe(":"+cfg.Port, mux))
 }
