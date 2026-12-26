@@ -1,8 +1,9 @@
-import { useCallback, useState } from 'react'
+import { useCallback } from 'react'
 import { Link, useParams } from 'react-router'
 import { getThread, type ThreadWithReplies } from '../api/client.ts'
 import { errorMessage, isNotFound } from '../api/errorMessage.ts'
 import { useLoad } from '../api/useLoad.ts'
+import { useThread } from '../api/useThread.ts'
 import { Card } from '../components/Card.tsx'
 import { Post } from '../components/Post.tsx'
 import { ReplyForm } from '../components/ReplyForm.tsx'
@@ -35,9 +36,9 @@ function Thread({ slug, id }: { slug: string; id: string }) {
   return <ThreadContent {...state.data} />
 }
 
-function ThreadContent({ thread, replies: firstReplies }: ThreadWithReplies) {
+function ThreadContent(first: ThreadWithReplies) {
   const now = useNow()
-  const [replies, setReplies] = useState(firstReplies)
+  const { thread, replies, gone, addReply } = useThread(first)
 
   return (
     <div className="thread">
@@ -67,7 +68,12 @@ function ThreadContent({ thread, replies: firstReplies }: ThreadWithReplies) {
         </ol>
       </section>
 
-      <ReplyForm threadId={thread.id} onCreated={(reply) => setReplies((current) => [...current, reply])} />
+      {gone && (
+        <p className="field-error" role="alert">
+          اختفى هذا الموضوع، ولا يمكن الرد عليه.
+        </p>
+      )}
+      <ReplyForm threadId={thread.id} onCreated={addReply} />
     </div>
   )
 }
