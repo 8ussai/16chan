@@ -7,6 +7,7 @@ const apiUrl = 'http://localhost:8081'
 
 export default defineConfig({
   testDir: './e2e',
+  globalSetup: './e2e/setup.ts',
   use: { baseURL: url },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
