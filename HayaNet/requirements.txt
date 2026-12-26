@@ -1,3 +1,8 @@
+# On the GPU PC, install torch and torchvision first with the command from pytorch.org (choose CUDA).
+# On Windows, the normal pip version does not use the GPU.
+torch
+torchvision
+scikit-learn
 pillow
 numpy
 pandas
