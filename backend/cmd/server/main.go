@@ -3,7 +3,10 @@ package main
 import (
 	"context"
 	"log"
+	"net"
 	"net/http"
+	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -21,21 +24,29 @@ func main() {
 		log.Println("no .env file")
 	}
 
-	cfg, err := config.Load()
-	if err != nil {
+	// Ctrl+C and "docker stop" cancel ctx.
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	if err := run(ctx); err != nil {
 		log.Fatal(err)
 	}
+}
 
-	ctx := context.Background()
+func run(ctx context.Context) error {
+	cfg, err := config.Load()
+	if err != nil {
+		return err
+	}
 
 	pool, err := pgxpool.New(ctx, cfg.DatabaseURL)
 	if err != nil {
-		log.Fatal(err)
+		return err
 	}
 	defer pool.Close()
 
 	if err := db.Setup(ctx, pool); err != nil {
-		log.Fatal(err)
+		return err
 	}
 
 	st := store.New(pool)
@@ -51,5 +62,11 @@ func main() {
 	mux.HandleFunc("GET /api/threads/{id}", api.GetThread(st))
 	mux.HandleFunc("POST /api/topics/{slug}/threads", api.CreateThread(st, moderator, threadLimiter))
 	mux.HandleFunc("POST /api/threads/{id}/replies", api.CreateReply(st, moderator, replyLimiter))
-	log.Fatal(http.ListenAndServe(":"+cfg.Port, mux))
+
+	listener, err := net.Listen("tcp", ":"+cfg.Port)
+	if err != nil {
+		return err
+	}
+	log.Println("listening on port", cfg.Port)
+	return serve(ctx, newServer(api.LogRequests(api.RecoverPanic(mux))), listener)
 }
