@@ -12,9 +12,8 @@ test.each([
 
 test.each([
   ['مرحبا بالجميع', true],
-  ['أحب React', false], // 3 of 8 letters
-  ['أنا أحب لعبة FIFA', true],
-  ['ab اب', false], // exactly half is not enough
+  ['أنا أحب لعبة FIFA', false],
+  ['فاز 3-1 😀!', true],
   ['جـــــــميل', true],
   ['hello', false],
   ['12345 😀 !!', false],

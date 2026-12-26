@@ -18,7 +18,7 @@ test('every page is accessible', async ({ page }) => {
   const title = page.getByRole('heading', { level: 1 })
 
   await page.goto('/')
-  await expect(page.getByRole('link', { name: `/${TEST_TOPIC}` })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('link', { name: 'قسم الفحص' })).toBeVisible()
   await checkPage(page)
 
   await page.goto(`/${TEST_TOPIC}`)
@@ -43,7 +43,7 @@ test('every page is accessible', async ({ page }) => {
 test('every page fits the smallest phones', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })
   await page.goto('/')
-  await expect(page.getByRole('link', { name: `/${TEST_TOPIC}` })).toBeVisible()
+  await expect(page.getByRole('main').getByRole('link', { name: 'قسم الفحص' })).toBeVisible()
   await checkPage(page)
 
   await page.goto(`/${TEST_TOPIC}`)
@@ -73,7 +73,9 @@ test('a thread can be opened and answered with only the keyboard', async ({ page
 
   await expect(page.getByRole('heading', { level: 1, name: 'الموضوع الأحدث' })).toBeVisible()
   await page.keyboard.press('Tab')
-  await expect(page.getByRole('main').getByRole('link', { name: `/${TEST_TOPIC}` })).toBeFocused()
+  await expect(page.getByRole('main').getByRole('link', { name: 'قسم الفحص' })).toBeFocused()
   await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'أضف ردًا' })).toBeFocused()
+  await page.keyboard.press('Enter')
   await expect(page.getByLabel('اكتب ردًا')).toBeFocused()
 })

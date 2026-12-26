@@ -9,14 +9,14 @@ test('opens in Arabic, right to left', async ({ page }) => {
 
   await page.goto('/')
 
-  await expect(page).toHaveTitle('16chan')
+  await expect(page).toHaveTitle('16تشان')
   await expect(page.locator('html')).toHaveAttribute('lang', 'ar')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await expect(page.locator('body')).toHaveCSS('direction', 'rtl')
   await expect(page.locator('body')).toHaveCSS('background-color', 'rgb(15, 27, 61)')
 
   // Right to left: the logo is on the right half of the screen.
-  const logo = await page.getByRole('link', { name: /16chan/ }).boundingBox()
+  const logo = await page.getByRole('link', { name: /16تشان/ }).boundingBox()
   expect(logo!.x).toBeGreaterThan(page.viewportSize()!.width / 2)
 
   expect(errors).toEqual([])

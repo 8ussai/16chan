@@ -40,44 +40,52 @@ test('a new page starts at its top, with the focus on its content', async () => 
   openPage('/')
   expect(document.body).toHaveFocus()
 
-  await user.click(await screen.findByRole('link', { name: '/football كرة القدم' }))
+  await user.click(await screen.findByRole('link', { name: 'كرة القدم' }))
   expect(screen.getByRole('main')).toHaveFocus()
   expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
 })
 
-test('the top bar links to every topic by its slug', async () => {
+test('the top bar links to every topic by its Arabic name', async () => {
   answerApi(site)
   openPage('/')
 
   expect(screen.getByText('جارٍ تحميل الأقسام…')).toBeInTheDocument()
   const bar = within(await screen.findByRole('navigation', { name: 'الأقسام' }))
   const links = bar.getAllByRole('link')
-  expect(links.map((link) => link.textContent)).toEqual(['/football', '/movies'])
+  expect(links.map((link) => link.textContent)).toEqual(['كرة القدم', 'الأفلام'])
   expect(links.map((link) => link.getAttribute('href'))).toEqual(['/football', '/movies'])
-  expect(links[0]).toHaveAccessibleName('/football كرة القدم')
+})
+
+test('home has a block for every topic', async () => {
+  answerApi(site)
+  openPage('/')
+
+  const section = within(screen.getByRole('region', { name: 'اختر قسمًا وابدأ' }))
+  expect(await section.findByRole('link', { name: 'كرة القدم رياضة' })).toHaveAttribute('href', '/football')
+  expect(section.getAllByRole('link')).toHaveLength(2)
 })
 
 test('home shows the introduction, timeline, thanks and footer', async () => {
   answerApi(site)
   openPage('/')
 
-  expect(screen.getByRole('heading', { level: 1, name: '16chan' })).toBeInTheDocument()
+  expect(screen.getByRole('heading', { level: 1, name: '16تشان' })).toBeInTheDocument()
   const timeline = within(screen.getByRole('region', { name: 'من أين جاءت الفكرة؟' }))
   expect(timeline.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual([
     '2channel',
     '4chan',
     '8chan',
-    '16chan',
+    '16تشان',
   ])
   expect(timeline.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
     'https://5ch.io/',
     'https://www.4chan.org/',
     'https://8ch.net/',
+    'https://ar.wikipedia.org/wiki/كريستوفر_بول',
   ])
   expect(timeline.getByText(/شكرًا على الإلهام/)).toHaveTextContent('2channel و4chan و8chan')
-  expect(timeline.getByText('moot')).toBeInTheDocument()
-  expect(screen.getByRole('contentinfo')).toHaveTextContent(`© ${new Date().getFullYear()} 16chan`)
-  expect(await screen.findByText('1,234')).toBeInTheDocument()
+  expect(screen.getByRole('contentinfo')).toHaveTextContent(`© 16تشان ${new Date().getFullYear()}`)
+  expect(await screen.findByText('إجمالي المنشورات: 1,234')).toBeInTheDocument()
 })
 
 test('the top bar shows an error, then loads the topics after retrying', async () => {
@@ -89,7 +97,7 @@ test('the top bar shows an error, then loads the topics after retrying', async (
 
   answerApi(site)
   await user.click(screen.getByRole('button', { name: 'أعد المحاولة' }))
-  expect(await screen.findByRole('link', { name: /كرة القدم/ })).toBeInTheDocument()
+  expect(await screen.findByRole('link', { name: 'كرة القدم' })).toBeInTheDocument()
   expect(screen.queryByText(/تعذر تحميل الأقسام/)).not.toBeInTheDocument()
 })
 

@@ -6,12 +6,17 @@ export function textLength(text: string): number {
   return [...text.trim()].length
 }
 
-/** True when more than half of the letters are Arabic. */
+/** True when there are letters, and all of them are Arabic. The server has the same rule. */
 export function isArabic(text: string): boolean {
   // ـ only stretches a word, so it is not counted.
   const letters = text.replaceAll('ـ', '').match(/\p{L}/gu) ?? []
-  const arabic = letters.filter((letter) => /\p{Script=Arabic}/u.test(letter))
-  return arabic.length * 2 > letters.length
+  return letters.length > 0 && letters.every((letter) => /\p{Script=Arabic}/u.test(letter))
+}
+
+/** Removes the letters of other languages. Numbers, symbols and emoji stay. */
+export function keepArabic(text: string): string {
+  // "scx" also covers the marks that Arabic shares with other languages, such as ـ and the harakat.
+  return text.replace(/(?!\p{scx=Arabic})\p{L}\p{M}*/gu, '')
 }
 
 /** Returns the Arabic message of the first problem, or undefined when the text can be sent. */
@@ -19,6 +24,6 @@ export function checkText(text: string, limit: number): string | undefined {
   const length = textLength(text)
   if (length === 0) return 'هذا الحقل فارغ.'
   if (length > limit) return `النص أطول من المسموح (${limit} حرف).`
-  if (!isArabic(text)) return 'اكتب بالعربية: يجب أن تكون معظم الحروف عربية.'
+  if (!isArabic(text)) return 'اكتب نصًا بالعربية.'
   return undefined
 }

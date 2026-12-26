@@ -51,11 +51,11 @@ test('checks both fields before sending anything', async () => {
   const fetch = answerFetch(201, {})
   const { user, title, body, button } = openThreadForm()
 
-  await user.type(body, 'hello')
+  await user.type(body, '123')
   await user.click(button)
 
   expect(title).toHaveAccessibleDescription(/هذا الحقل فارغ/)
-  expect(body).toHaveAccessibleDescription(/اكتب بالعربية/)
+  expect(body).toHaveAccessibleDescription(/اكتب نصًا بالعربية/)
   expect(fetch).not.toHaveBeenCalled()
 })
 
@@ -81,7 +81,7 @@ test('shows a server error on the field it belongs to', async () => {
   await user.type(body, 'نص')
   await user.click(button)
 
-  expect(await screen.findByRole('alert')).toHaveTextContent('اكتب بالعربية')
+  expect(await screen.findByRole('alert')).toHaveTextContent('اكتب نصًا بالعربية')
   expect(title).toBeInvalid()
   expect(body).toBeValid()
 })

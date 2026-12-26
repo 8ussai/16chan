@@ -45,7 +45,7 @@ test('a topic shows its threads', async () => {
   openPage('/football')
 
   expect(await screen.findByRole('heading', { level: 1, name: 'كرة القدم' })).toBeInTheDocument()
-  expect(await screen.findByRole('link', { name: '/football كرة القدم' })).toHaveAttribute('aria-current', 'page')
+  expect(await screen.findByRole('link', { name: 'كرة القدم' })).toHaveAttribute('aria-current', 'page')
 
   const link = screen.getByRole('link', { name: 'موضوع 7' })
   expect(link).toHaveAttribute('href', '/football/7')
@@ -102,7 +102,7 @@ test('moving to another topic replaces the threads', async () => {
   openPage('/football')
 
   await screen.findByRole('link', { name: 'موضوع 1' })
-  await user.click(screen.getByRole('link', { name: '/movies الأفلام' }))
+  await user.click(screen.getByRole('link', { name: 'الأفلام' }))
   expect(await screen.findByRole('heading', { level: 1, name: 'الأفلام' })).toBeInTheDocument()
   expect(screen.getByText('لا توجد مواضيع الآن')).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'موضوع 1' })).not.toBeInTheDocument()
@@ -141,7 +141,16 @@ test('a thread shows its text and replies', async () => {
   expect(replies[0]).toHaveTextContent('#1')
   expect(replies[0]).toHaveTextContent('رد أول')
   expect(replies[1]).toHaveTextContent('رد ثانٍ')
-  expect(screen.getByRole('link', { name: '/football' })).toHaveAttribute('href', '/football')
+  expect(within(screen.getByRole('main')).getByRole('link', { name: 'كرة القدم' })).toHaveAttribute('href', '/football')
+})
+
+test('the reply button moves to the reply box', async () => {
+  answerApi({ ...site, '/api/threads/7': [200, { thread: thread(7), replies: [] }] })
+  const user = userEvent.setup()
+  openPage('/football/7')
+
+  await user.click(await screen.findByRole('button', { name: 'أضف ردًا' }))
+  expect(screen.getByLabelText('اكتب ردًا')).toHaveFocus()
 })
 
 test('HTML written by a visitor is shown as text', async () => {
@@ -227,14 +236,14 @@ test('the tab title follows the page', async () => {
 
   await user.click(await screen.findByRole('link', { name: 'موضوع 7' }))
   await screen.findByRole('heading', { level: 1, name: 'موضوع 7' })
-  expect(document.title).toBe('موضوع 7 - 16chan')
+  expect(document.title).toBe('موضوع 7 - 16تشان')
 
-  await user.click(screen.getByRole('link', { name: '/football' }))
+  await user.click(within(screen.getByRole('main')).getByRole('link', { name: 'كرة القدم' }))
   await screen.findByRole('heading', { level: 1, name: 'كرة القدم' })
-  expect(document.title).toBe('كرة القدم - 16chan')
+  expect(document.title).toBe('كرة القدم - 16تشان')
 
   await user.click(screen.getByRole('link', { name: /الصفحة الرئيسية/ }))
-  expect(document.title).toBe('16chan')
+  expect(document.title).toBe('16تشان')
 })
 
 test('an unknown address shows the 404 page', () => {
@@ -242,6 +251,6 @@ test('an unknown address shows the 404 page', () => {
   openPage('/football/7/more')
 
   expect(screen.getByRole('heading', { level: 1, name: 'هذه الصفحة غير موجودة' })).toBeInTheDocument()
-  expect(document.title).toBe('هذه الصفحة غير موجودة - 16chan')
+  expect(document.title).toBe('هذه الصفحة غير موجودة - 16تشان')
   expect(within(screen.getByRole('main')).getByRole('link')).toHaveAttribute('href', '/')
 })

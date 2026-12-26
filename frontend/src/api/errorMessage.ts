@@ -18,7 +18,7 @@ export function errorMessage(error: unknown): string {
     case 'invalid_input':
       return 'النص فارغ أو أطول من المسموح.'
     case 'not_arabic':
-      return 'اكتب بالعربية: يجب أن تكون معظم الحروف عربية.'
+      return 'اكتب نصًا بالعربية.'
     case 'not_found':
       return 'لا يمكن النشر هنا، فقد اختفى الموضوع أو القسم.'
     case 'rejected':

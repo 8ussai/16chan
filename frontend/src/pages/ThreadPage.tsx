@@ -1,16 +1,18 @@
-import { useCallback } from 'react'
+import { useCallback, useRef } from 'react'
 import { Link, useParams } from 'react-router'
 import { getThread, type ThreadWithReplies } from '../api/client.ts'
 import { errorMessage, isNotFound } from '../api/errorMessage.ts'
 import { useLoad } from '../api/useLoad.ts'
 import { useThread } from '../api/useThread.ts'
+import { Button } from '../components/Button.tsx'
 import { Card } from '../components/Card.tsx'
+import { Countdown } from '../components/Countdown.tsx'
 import { NotFound } from '../components/NotFound.tsx'
 import { Post } from '../components/Post.tsx'
 import { ReplyForm } from '../components/ReplyForm.tsx'
 import { ErrorState, Loading } from '../components/States.tsx'
+import { useTopics } from '../components/topics.ts'
 import { replyCount } from '../text/count.ts'
-import { timeLeft } from '../text/time.ts'
 import { useNow } from '../text/useNow.ts'
 import { useTitle } from '../text/useTitle.ts'
 
@@ -42,18 +44,23 @@ function ThreadContent(first: ThreadWithReplies) {
   const now = useNow()
   const { thread, replies, gone, addReply } = useThread(first)
   useTitle(thread.title)
+  const form = useRef<HTMLDivElement>(null)
+  const { state } = useTopics()
+  const topic = state.status === 'ready' ? state.data.find(({ slug }) => slug === thread.topic_slug) : undefined
 
   return (
     <div className="thread">
-      <Link to={`/${encodeURIComponent(thread.topic_slug)}`} dir="ltr" className="thread-topic">
-        /{thread.topic_slug}
+      <Link to={`/${encodeURIComponent(thread.topic_slug)}`} className="thread-topic">
+        {topic?.name ?? thread.topic_slug}
       </Link>
 
-      <article className="thread-main">
+      <article className="thread-main glass">
         <h1 dir="auto">{thread.title}</h1>
-        <Post body={thread.body} createdAt={thread.created_at} now={now}>
-          <span>{timeLeft(thread.expires_at, now)}</span>
-        </Post>
+        <Post body={thread.body} createdAt={thread.created_at} now={now} />
+        <div className="thread-actions">
+          <Button onClick={() => form.current?.querySelector('textarea')?.focus()}>أضف ردًا</Button>
+          <Countdown expiresAt={thread.expires_at} now={now} />
+        </div>
       </article>
 
       <section aria-labelledby="replies-title">
@@ -79,7 +86,9 @@ function ThreadContent(first: ThreadWithReplies) {
           اختفى هذا الموضوع، ولا يمكن الرد عليه.
         </p>
       )}
-      <ReplyForm threadId={thread.id} onCreated={addReply} />
+      <div ref={form} className="reply-panel glass">
+        <ReplyForm threadId={thread.id} onCreated={addReply} />
+      </div>
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { formatNumber, replyCount, secondCount } from './count.ts'
-import { timeAgo, timeLeft } from './time.ts'
+import { clockLeft, lifeLeft, timeAgo, timeLeft } from './time.ts'
 
 const now = Date.parse('2026-12-25T12:00:00Z')
 const SECOND = 1000
@@ -67,4 +67,14 @@ test.each([
 
 test('separates thousands', () => {
   expect(formatNumber(1234567)).toBe('1,234,567')
+})
+
+test.each([
+  [48 * HOUR, '48:00', 1],
+  [36 * HOUR + 5 * MINUTE + 59 * SECOND, '36:05', 0.75],
+  [59 * SECOND, '00:00', 0],
+  [-HOUR, '00:00', 0],
+])('countdown: %i ms', (left, clock, life) => {
+  expect(clockLeft(at(now + left), now)).toBe(clock)
+  expect(lifeLeft(at(now + left), now)).toBeCloseTo(life, 2)
 })

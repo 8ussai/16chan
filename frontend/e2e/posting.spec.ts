@@ -7,14 +7,14 @@ test('posts a thread, replies to it, and is stopped by the rules', async ({ page
   test.setTimeout(60_000)
 
   await page.goto('/')
-  await page.getByRole('link', { name: `/${POSTING_TOPIC}` }).click()
+  await page.getByRole('main').getByRole('link', { name: 'قسم النشر' }).click()
 
   // A new thread opens after posting.
   await page.getByText('موضوع جديد').click()
   await page.getByLabel('العنوان').fill('من سيفوز اليوم؟')
   await page.getByLabel('النص').fill('السطر الأول\nالسطر الثاني')
   await page.getByRole('button', { name: 'انشر الموضوع' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'من سيفوز اليوم؟' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'من سيفوز اليوم؟' })).toBeVisible({ timeout: 15_000 }) // the model can be slow
   await expect(page).toHaveURL(new RegExp(`/${POSTING_TOPIC}/\\d+$`))
   const id = page.url().split('/').at(-1)
 

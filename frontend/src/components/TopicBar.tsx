@@ -1,9 +1,8 @@
-import { Fragment } from 'react'
 import { NavLink } from 'react-router'
 import type { Topic } from '../api/client.ts'
 import type { Loaded } from '../api/useLoad.ts'
 
-/** The line of topics at the top of every page: [ /football · /movies ] */
+/** The line of topics at the top of every page. */
 export function TopicBar({ topics: { state, retry } }: { topics: Loaded<Topic[]> }) {
   if (state.status === 'loading') return <p className="topic-bar-note">جارٍ تحميل الأقسام…</p>
 
@@ -21,17 +20,12 @@ export function TopicBar({ topics: { state, retry } }: { topics: Loaded<Topic[]>
   if (state.data.length === 0) return <p className="topic-bar-note">لا توجد أقسام بعد</p>
 
   return (
-    <nav className="topic-bar" dir="ltr" aria-label="الأقسام">
-      <span aria-hidden="true">[</span>
-      {state.data.map((topic, index) => (
-        <Fragment key={topic.slug}>
-          {index > 0 && <span aria-hidden="true">·</span>}
-          <NavLink to={`/${encodeURIComponent(topic.slug)}`} title={topic.name} aria-label={`/${topic.slug} ${topic.name}`}>
-            /{topic.slug}
-          </NavLink>
-        </Fragment>
+    <nav className="topic-bar" aria-label="الأقسام">
+      {state.data.map((topic) => (
+        <NavLink key={topic.slug} to={`/${encodeURIComponent(topic.slug)}`}>
+          {topic.name}
+        </NavLink>
       ))}
-      <span aria-hidden="true">]</span>
     </nav>
   )
 }

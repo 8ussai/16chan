@@ -34,3 +34,28 @@ test('connects the error message to the field', () => {
   expect(field).toHaveAccessibleDescription('النص فارغ')
   expect(screen.getByRole('alert')).toHaveTextContent('النص فارغ')
 })
+
+test('only Arabic letters can be written', async () => {
+  const user = userEvent.setup()
+  render(<Example />)
+  const field = screen.getByLabelText('النص')
+
+  await user.type(field, 'مرحبا hello 123 😀!')
+  expect(field).toHaveValue('مرحبا  123 😀!')
+  expect(screen.getByRole('status')).toHaveTextContent('الكتابة بالعربية فقط')
+
+  await user.clear(field)
+  await user.paste('Привет كـتابٌ é 你好')
+  expect(field).toHaveValue(' كـتابٌ  ')
+})
+
+test('a blocked letter does not move the cursor', async () => {
+  const user = userEvent.setup()
+  render(<Example />)
+  const field = screen.getByLabelText<HTMLInputElement>('النص')
+
+  await user.type(field, 'كتاب')
+  field.setSelectionRange(2, 2)
+  await user.keyboard('xو')
+  expect(field).toHaveValue('كتواب')
+})

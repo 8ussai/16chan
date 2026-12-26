@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react'
 import { Button } from './Button.tsx'
+import { Logo } from './Logo.tsx'
 
 export function Loading({ label = 'جارٍ التحميل…' }: { label?: string }) {
   return (
     <div className="state" role="status">
-      <div className="spinner" aria-hidden="true" />
+      <Logo className="loading-logo" />
       <p>{label}</p>
     </div>
   )

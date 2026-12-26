@@ -10,6 +10,8 @@ const python = process.platform === 'win32' ? '.venv\\Scripts\\python' : '.venv/
 export default defineConfig({
   testDir: './e2e',
   globalSetup: './e2e/setup.ts',
+  // More browsers at once leave no processor time for RaqeebNet.
+  workers: 4,
   use: { baseURL: url },
   projects: [
     // Each size is a different visitor, because one IP can post only one thread a minute.

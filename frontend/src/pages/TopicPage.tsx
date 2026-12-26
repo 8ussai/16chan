@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useState, type ToggleEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { getTopicThreads, type Thread, type ThreadPage } from '../api/client.ts'
 import { errorMessage, isNotFound } from '../api/errorMessage.ts'
@@ -8,6 +8,7 @@ import { NotFound } from '../components/NotFound.tsx'
 import { EmptyState, ErrorState, Loading } from '../components/States.tsx'
 import { ThreadForm } from '../components/ThreadForm.tsx'
 import { ThreadRow } from '../components/ThreadRow.tsx'
+import { TopicIcon } from '../components/TopicIcon.tsx'
 import { useNow } from '../text/useNow.ts'
 import { useTitle } from '../text/useTitle.ts'
 
@@ -36,11 +37,11 @@ function Topic({ slug }: { slug: string }) {
   return (
     <>
       <div className="topic-title">
-        <p dir="ltr">/{topic.slug}</p>
+        <TopicIcon slug={topic.slug} />
         <h1>{topic.name}</h1>
         <p>{topic.description}</p>
       </div>
-      <details className="new-thread">
+      <details className="new-thread" onToggle={focusFirstField}>
         <summary>موضوع جديد</summary>
         <ThreadForm
           slug={topic.slug}
@@ -50,6 +51,11 @@ function Topic({ slug }: { slug: string }) {
       <Feed firstPage={state.data} />
     </>
   )
+}
+
+/** Opening the form is enough to start writing. */
+function focusFirstField(event: ToggleEvent<HTMLDetailsElement>) {
+  if (event.currentTarget.open) event.currentTarget.querySelector('input')?.focus()
 }
 
 function Feed({ firstPage }: { firstPage: ThreadPage }) {
@@ -79,7 +85,7 @@ function Feed({ firstPage }: { firstPage: ThreadPage }) {
   if (threads.length === 0) {
     return (
       <EmptyState title="لا توجد مواضيع الآن">
-        <p>تختفي المواضيع بعد 48 ساعة من آخر رد.</p>
+        <p>كن أول من يكتب هنا.</p>
       </EmptyState>
     )
   }
