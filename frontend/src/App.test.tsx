@@ -34,6 +34,17 @@ test('the first Tab reaches the skip link, the second reaches the logo', async (
   expect(screen.getByRole('link', { name: /الصفحة الرئيسية/ })).toHaveFocus()
 })
 
+test('a new page starts at its top, with the focus on its content', async () => {
+  answerApi(site)
+  const user = userEvent.setup()
+  openPage('/')
+  expect(document.body).toHaveFocus()
+
+  await user.click(await screen.findByRole('link', { name: '/football كرة القدم' }))
+  expect(screen.getByRole('main')).toHaveFocus()
+  expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
+})
+
 test('the top bar links to every topic by its slug', async () => {
   answerApi(site)
   openPage('/')

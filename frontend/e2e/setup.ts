@@ -1,12 +1,14 @@
-import { deleteTestTopic, sql, TEST_TOPIC } from './database.ts'
+import { deleteTestTopics, POSTING_TOPIC, sql, TEST_TOPIC } from './database.ts'
 
 /** Runs once before all browser tests. The function it returns runs once after them. */
 export default function setup() {
-  deleteTestTopic() // in case an earlier run was stopped in the middle
+  deleteTestTopics() // in case an earlier run was stopped in the middle
 
   // 22 active threads, so there are two pages, and one expired thread.
   sql(`
-    INSERT INTO topics (slug, name, description) VALUES ('${TEST_TOPIC}', 'قسم الفحص', 'مؤقت');
+    INSERT INTO topics (slug, name, description) VALUES
+      ('${TEST_TOPIC}', 'قسم الفحص', 'مؤقت'),
+      ('${POSTING_TOPIC}', 'قسم النشر', 'مؤقت');
 
     INSERT INTO threads (topic_id, title, body, created_at, last_activity_at)
     SELECT id, 'موضوع رقم ' || n, 'نص الموضوع', now() - n * interval '1 hour', now() - n * interval '1 hour'
@@ -25,5 +27,5 @@ export default function setup() {
     SELECT id, 'موضوع منتهٍ', 'نص', now() - interval '49 hours' FROM topics WHERE slug = '${TEST_TOPIC}';
   `)
 
-  return deleteTestTopic
+  return deleteTestTopics
 }

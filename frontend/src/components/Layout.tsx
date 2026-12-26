@@ -3,10 +3,12 @@ import { getTopics } from '../api/client.ts'
 import { useLoad } from '../api/useLoad.ts'
 import { Footer } from './Footer.tsx'
 import { Header } from './Header.tsx'
+import { usePageFocus } from './usePageFocus.ts'
 
 /** The frame around every page. The current page is shown in <Outlet />. */
 export function Layout() {
   const topics = useLoad(getTopics)
+  const main = usePageFocus()
 
   return (
     <>
@@ -14,7 +16,7 @@ export function Layout() {
         انتقل إلى المحتوى
       </a>
       <Header topics={topics} />
-      <main id="main" className="main" tabIndex={-1}>
+      <main ref={main} id="main" className="main" tabIndex={-1}>
         <Outlet />
       </main>
       <Footer />

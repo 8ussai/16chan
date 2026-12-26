@@ -1,16 +1,13 @@
 import { expect, test } from '@playwright/test'
-import { sql, TEST_TOPIC } from './database.ts'
+import { sql, POSTING_TOPIC } from './database.ts'
 
 const INSULT = 'يا ابن الكلب يا شرموط'
-
-// All browsers here have the same IP, and an IP can post one thread a minute.
-test.skip(({ isMobile }) => isMobile, 'one IP can not post on desktop and phone together')
 
 test('posts a thread, replies to it, and is stopped by the rules', async ({ page }) => {
   test.setTimeout(60_000)
 
   await page.goto('/')
-  await page.getByRole('link', { name: `/${TEST_TOPIC}` }).click()
+  await page.getByRole('link', { name: `/${POSTING_TOPIC}` }).click()
 
   // A new thread opens after posting.
   await page.getByText('موضوع جديد').click()
@@ -18,7 +15,7 @@ test('posts a thread, replies to it, and is stopped by the rules', async ({ page
   await page.getByLabel('النص').fill('السطر الأول\nالسطر الثاني')
   await page.getByRole('button', { name: 'انشر الموضوع' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'من سيفوز اليوم؟' })).toBeVisible()
-  await expect(page).toHaveURL(new RegExp(`/${TEST_TOPIC}/\\d+$`))
+  await expect(page).toHaveURL(new RegExp(`/${POSTING_TOPIC}/\\d+$`))
   const id = page.url().split('/').at(-1)
 
   // A reply appears under the thread, and the form is empty again.

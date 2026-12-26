@@ -57,7 +57,10 @@ function ThreadContent(first: ThreadWithReplies) {
       </article>
 
       <section aria-labelledby="replies-title">
-        <h2 id="replies-title">{replyCount(replies.length)}</h2>
+        {/* Screen readers say the new number when a reply arrives. */}
+        <h2 id="replies-title" aria-live="polite">
+          {replyCount(replies.length)}
+        </h2>
         <ol className="replies">
           {replies.map((reply, index) => (
             <li key={reply.id}>
