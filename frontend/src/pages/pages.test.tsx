@@ -176,3 +176,41 @@ test('a server error can be tried again', async () => {
   expect(await screen.findByRole('heading', { level: 1, name: 'موضوع 7' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'لا ردود' })).toBeInTheDocument()
 })
+
+test('posting a thread opens it', async () => {
+  answerApi({
+    ...site,
+    [page(1)]: [200, { topic: football, threads: [], page: 1, has_more: false }],
+    '/api/topics/football/threads': [201, thread(8)],
+    '/api/threads/8': [200, { thread: thread(8), replies: [] }],
+  })
+  const user = userEvent.setup()
+  openPage('/football')
+
+  await user.click(await screen.findByText('موضوع جديد'))
+  await user.type(screen.getByLabelText('العنوان'), 'موضوع 8')
+  await user.type(screen.getByLabelText('النص'), 'نص 8')
+  await user.click(screen.getByRole('button', { name: 'انشر الموضوع' }))
+
+  expect(await screen.findByRole('heading', { level: 1, name: 'موضوع 8' })).toBeInTheDocument()
+})
+
+test('a new reply appears under the others', async () => {
+  answerApi({
+    ...site,
+    '/api/threads/7': [
+      200,
+      { thread: thread(7), replies: [{ id: 20, thread_id: 7, body: 'رد أول', created_at: ago(HOUR) }] },
+    ],
+    '/api/threads/7/replies': [201, { id: 21, thread_id: 7, body: 'رد جديد', created_at: ago(0) }],
+  })
+  const user = userEvent.setup()
+  openPage('/football/7')
+
+  await user.type(await screen.findByLabelText('اكتب ردًا'), 'رد جديد')
+  await user.click(screen.getByRole('button', { name: 'انشر الرد' }))
+
+  const replies = within(await screen.findByRole('region', { name: 'ردان' })).getAllByRole('article')
+  expect(replies[1]).toHaveTextContent('رد جديد')
+  expect(replies[1]).toHaveTextContent('#2')
+})
