@@ -44,10 +44,12 @@ test('an expired thread does not open, even with its direct link', async ({ page
   await expect(page.getByRole('heading', { level: 1, name: 'قسم الفحص' })).toBeVisible()
 })
 
-test('the footer shows the total number of posts', async ({ page, request }) => {
-  const { total_posts } = (await (await request.get('/api/stats')).json()) as { total_posts: number }
-  expect(total_posts).toBeGreaterThanOrEqual(25)
-
+test('the footer shows the total number of posts', async ({ page }) => {
+  // The answer the page itself got, because other tests add posts at the same time.
+  const answer = page.waitForResponse('**/api/stats')
   await page.goto('/')
+  const { total_posts } = (await (await answer).json()) as { total_posts: number }
+
+  expect(total_posts).toBeGreaterThanOrEqual(25)
   await expect(page.getByRole('contentinfo')).toContainText(`إجمالي المنشورات: ${total_posts.toLocaleString('en')}`)
 })
