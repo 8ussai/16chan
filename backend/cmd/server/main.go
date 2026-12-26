@@ -4,6 +4,7 @@ import (
 	"context"
 	"log"
 	"net/http"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/joho/godotenv"
@@ -11,6 +12,7 @@ import (
 	"github.com/8ussai/16chan/backend/db"
 	"github.com/8ussai/16chan/backend/internal/api"
 	"github.com/8ussai/16chan/backend/internal/config"
+	"github.com/8ussai/16chan/backend/internal/moderation"
 	"github.com/8ussai/16chan/backend/internal/store"
 )
 
@@ -37,6 +39,9 @@ func main() {
 	}
 
 	st := store.New(pool)
+	moderator := moderation.New(cfg.RaqeebURL)
+	threadLimiter := api.NewLimiter(time.Minute)
+	replyLimiter := api.NewLimiter(10 * time.Second)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", api.Health(pool))
@@ -44,5 +49,7 @@ func main() {
 	mux.HandleFunc("GET /api/stats", api.Stats(st))
 	mux.HandleFunc("GET /api/topics/{slug}/threads", api.TopicThreads(st))
 	mux.HandleFunc("GET /api/threads/{id}", api.GetThread(st))
+	mux.HandleFunc("POST /api/topics/{slug}/threads", api.CreateThread(st, moderator, threadLimiter))
+	mux.HandleFunc("POST /api/threads/{id}/replies", api.CreateReply(st, moderator, replyLimiter))
 	log.Fatal(http.ListenAndServe(":"+cfg.Port, mux))
 }

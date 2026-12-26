@@ -17,8 +17,8 @@ func writeJSON(w http.ResponseWriter, status int, data any) {
 	}
 }
 
-func writeInvalid(w http.ResponseWriter, field string) {
-	writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_input", "field": field})
+func writeInvalid(w http.ResponseWriter, code, field string) {
+	writeJSON(w, http.StatusBadRequest, map[string]string{"error": code, "field": field})
 }
 
 func writeStoreError(w http.ResponseWriter, action string, err error) {

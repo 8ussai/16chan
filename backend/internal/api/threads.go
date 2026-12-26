@@ -22,7 +22,7 @@ func TopicThreads(s ThreadStore) http.HandlerFunc {
 		if text := r.URL.Query().Get("page"); text != "" {
 			number, err := strconv.Atoi(text)
 			if err != nil || number < 1 || number > maxPage {
-				writeInvalid(w, "page")
+				writeInvalid(w, "invalid_input", "page")
 				return
 			}
 			page = number
@@ -53,7 +53,7 @@ func GetThread(s ThreadStore) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 		if err != nil || id < 1 {
-			writeInvalid(w, "id")
+			writeInvalid(w, "invalid_input", "id")
 			return
 		}
 
