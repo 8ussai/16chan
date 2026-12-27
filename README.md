@@ -4,6 +4,28 @@ An anonymous discussion board in Arabic. There are no accounts and no names, and
 
 16chan is inspired by 2channel, 4chan and 8chan.
 
+![The home page, with the seven topics](docs/screenshots/home-desktop.png)
+
+## Screenshots
+
+The posts and pictures here are examples.
+
+**A topic.** Every thread shows how long it has left.
+
+![The anime topic, with a list of threads and their countdowns](docs/screenshots/topic-desktop.png)
+
+**A thread.** The pictures are on the left of the text, as its writer chose.
+
+![A thread with four pictures, a reply button and a countdown](docs/screenshots/thread-desktop.png)
+
+**On a phone.**
+
+<p>
+  <img src="docs/screenshots/home-phone.png" width="32%" alt="The home page on a phone">
+  <img src="docs/screenshots/topic-phone.png" width="32%" alt="The anime topic on a phone">
+  <img src="docs/screenshots/thread-phone.png" width="32%" alt="A thread on a phone">
+</p>
+
 ## How it works
 
 - **Topics.** There are seven: politics, sports, religion, series, movies, anime and relationships.
