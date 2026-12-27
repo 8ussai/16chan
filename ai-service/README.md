@@ -18,4 +18,4 @@ uvicorn main:app --port 8000
 pytest
 ```
 
-The model is read from `RaqeebNet/training/output/round_two/`. To use another round, set `RAQEEBNET_DIR` to its folder.
+RaqeebNet is read from `RaqeebNet/training/output/round_two/`, and HayaNet from `HayaNet/training/output/round_one/`. To use another round, set `RAQEEBNET_DIR` or `HAYANET_DIR` to its folder.

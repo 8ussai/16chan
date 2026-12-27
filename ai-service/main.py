@@ -4,12 +4,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from models.raqeebnet import DEFAULT_DIR, load_raqeebnet
+from models import hayanet, raqeebnet
 
 
 @asynccontextmanager
 async def lifespan(app):
-    app.state.raqeebnet = load_raqeebnet(os.getenv("RAQEEBNET_DIR", DEFAULT_DIR))
+    app.state.raqeebnet = raqeebnet.load_raqeebnet(os.getenv("RAQEEBNET_DIR", raqeebnet.DEFAULT_DIR))
+    app.state.hayanet = hayanet.load_hayanet(os.getenv("HAYANET_DIR", hayanet.DEFAULT_DIR))
     yield
 
 
