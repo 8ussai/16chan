@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { expect, test } from 'vitest'
 import App from '../App.tsx'
-import type { Thread, Topic } from '../api/client.ts'
+import type { Reply, Thread, Topic } from '../api/client.ts'
 import { answerApi } from '../test/fetch.ts'
 
 const football: Topic = { slug: 'football', name: 'كرة القدم', description: 'رياضة' }
@@ -26,8 +26,14 @@ function thread(id: number, changes: Partial<Thread> = {}): Thread {
     created_at: ago(5 * HOUR),
     last_activity_at: ago(2 * HOUR),
     expires_at: ago(-46.5 * HOUR),
+    images: [],
+    image_position: null,
     ...changes,
   }
+}
+
+function reply(id: number, body: string, age: number, changes: Partial<Reply> = {}): Reply {
+  return { id, thread_id: 7, body, created_at: ago(age), images: [], image_position: null, ...changes }
 }
 
 function openPage(path: string) {
@@ -123,8 +129,8 @@ test('a thread shows its text and replies', async () => {
       {
         thread: thread(7, { body: 'السطر الأول\nالسطر الثاني', reply_count: 2 }),
         replies: [
-          { id: 20, thread_id: 7, body: 'رد أول', created_at: ago(3 * HOUR) },
-          { id: 35, thread_id: 7, body: 'رد ثانٍ', created_at: ago(2 * HOUR) },
+          reply(20, 'رد أول', 3 * HOUR),
+          reply(35, 'رد ثانٍ', 2 * HOUR),
         ],
       },
     ],
@@ -209,9 +215,9 @@ test('a new reply appears under the others', async () => {
     ...site,
     '/api/threads/7': [
       200,
-      { thread: thread(7), replies: [{ id: 20, thread_id: 7, body: 'رد أول', created_at: ago(HOUR) }] },
+      { thread: thread(7), replies: [reply(20, 'رد أول', HOUR)] },
     ],
-    '/api/threads/7/replies': [201, { id: 21, thread_id: 7, body: 'رد جديد', created_at: ago(0) }],
+    '/api/threads/7/replies': [201, reply(21, 'رد جديد', 0)],
   })
   const user = userEvent.setup()
   openPage('/football/7')

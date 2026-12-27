@@ -16,6 +16,7 @@ export function errorMessage(error: unknown): string {
     case 'network':
       return 'تعذر الاتصال بالخادم. تحقق من اتصالك بالإنترنت.'
     case 'invalid_input':
+      if ((error as ApiError).field?.startsWith('image')) return 'حدثت مشكلة في الصور. احذفها ثم أضفها من جديد.'
       return 'النص فارغ أو أطول من المسموح.'
     case 'not_arabic':
       return 'اكتب نصًا بالعربية.'
@@ -26,7 +27,15 @@ export function errorMessage(error: unknown): string {
     case 'rate_limited':
       return rateLimitedMessage((error as ApiError).retryAfter)
     case 'moderation_unavailable':
-      return 'فحص النصوص متوقف الآن، ولا يمكن النشر بدونه. حاول بعد قليل.'
+      return 'فحص النصوص والصور متوقف الآن، ولا يمكن النشر بدونه. حاول بعد قليل.'
+    case 'invalid_image':
+      return 'تعذر فتح هذه الصورة. اختر صورة أخرى.'
+    case 'image_too_large':
+      return 'هذه الصورة كبيرة جدًا. اختر صورة أصغر.'
+    case 'image_rejected':
+      return 'قد تخالف هذه الصورة القواعد. احذفها لتتمكن من النشر.'
+    case 'image_expired':
+      return 'لم تعد الصور محفوظة. احذفها ثم أضفها من جديد.'
     default:
       return 'حدثت مشكلة في الخادم. حاول بعد قليل.'
   }

@@ -89,7 +89,7 @@ test('shows a server error on the field it belongs to', async () => {
 test.each([
   { name: 'rejected', status: 422, answer: { error: 'rejected', labels: ['insult'] }, message: 'سبّ وشتم' },
   { name: 'too fast', status: 429, answer: { error: 'rate_limited' }, message: 'حاول بعد 30 ثانية' },
-  { name: 'moderation down', status: 503, answer: { error: 'moderation_unavailable' }, message: 'فحص النصوص متوقف' },
+  { name: 'moderation down', status: 503, answer: { error: 'moderation_unavailable' }, message: 'فحص النصوص والصور متوقف' },
   { name: 'thread expired', status: 404, answer: { error: 'not_found' }, message: 'اختفى الموضوع' },
   { name: 'server problem', status: 500, answer: { error: 'internal' }, message: 'مشكلة في الخادم' },
 ])('keeps the text after an error: $name', async ({ status, answer, message }) => {

@@ -13,9 +13,18 @@ const thread: Thread = {
   created_at: '2026-12-25T10:00:00Z',
   last_activity_at: '2026-12-25T10:00:00Z',
   expires_at: '2026-12-27T10:00:00Z',
+  images: [],
+  image_position: null,
 }
 const later = { ...thread, expires_at: '2026-12-27T15:00:00Z' }
-const reply = (id: number): Reply => ({ id, thread_id: 7, body: `رد ${id}`, created_at: '2026-12-25T10:00:00Z' })
+const reply = (id: number): Reply => ({
+  id,
+  thread_id: 7,
+  body: `رد ${id}`,
+  created_at: '2026-12-25T10:00:00Z',
+  images: [],
+  image_position: null,
+})
 const ids = (replies: Reply[]) => replies.map(({ id }) => id)
 
 const answerThread = (replies: Reply[]) => answerApi({ '/api/threads/7': [200, { thread: later, replies }] })

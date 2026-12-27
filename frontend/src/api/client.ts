@@ -4,6 +4,16 @@ export type Topic = {
   description: string
 }
 
+/** A picture in a post. */
+export type PostImage = {
+  url: string
+  width: number
+  height: number
+}
+
+/** Where the pictures are, next to the text. Left and right are the real sides of the screen. */
+export type ImagePosition = 'top' | 'bottom' | 'left' | 'right'
+
 /** All times are UTC, such as 2026-12-25T10:00:00Z. */
 export type Thread = {
   id: number
@@ -14,6 +24,9 @@ export type Thread = {
   created_at: string
   last_activity_at: string
   expires_at: string
+  images: PostImage[]
+  /** null when there is no text or no pictures. */
+  image_position: ImagePosition | null
 }
 
 export type Reply = {
@@ -21,6 +34,8 @@ export type Reply = {
   thread_id: number
   body: string
   created_at: string
+  images: PostImage[]
+  image_position: ImagePosition | null
 }
 
 export type ThreadPage = {
@@ -33,6 +48,13 @@ export type ThreadPage = {
 export type ThreadWithReplies = {
   thread: Thread
   replies: Reply[]
+}
+
+/** The uploaded pictures of a new post, in the order of showing. */
+export type NewImages = {
+  image_ids?: string[]
+  /** Needed only when there is text and pictures. */
+  image_position?: ImagePosition
 }
 
 type ErrorDetails = {
@@ -48,7 +70,7 @@ type ErrorDetails = {
 export class ApiError extends Error {
   code: string
   status: number
-  /** Which field was wrong: `title` or `body`. */
+  /** Which field was wrong, such as `title`, `body` or `image_ids`. */
   field?: string
   /** Why RaqeebNet rejected the text, such as `insult`. */
   labels: string[]
@@ -132,10 +154,21 @@ export async function getTotalPosts(signal?: AbortSignal): Promise<number> {
   return body.total_posts
 }
 
-export function createThread(slug: string, title: string, body: string): Promise<Thread> {
-  return post(`/api/topics/${encodeURIComponent(slug)}/threads`, { title, body })
+/** Uploads one JPEG. The server keeps it only if HayaNet allows it, and returns its id. */
+export async function uploadImage(picture: Blob, signal?: AbortSignal): Promise<string> {
+  const image = await request<{ id: string }>('/api/images', {
+    method: 'POST',
+    headers: { 'Content-Type': 'image/jpeg' },
+    body: picture,
+    signal,
+  })
+  return image.id
 }
 
-export function createReply(threadId: number, body: string): Promise<Reply> {
-  return post(`/api/threads/${threadId}/replies`, { body })
+export function createThread(slug: string, title: string, body: string, images: NewImages = {}): Promise<Thread> {
+  return post(`/api/topics/${encodeURIComponent(slug)}/threads`, { title, body, ...images })
+}
+
+export function createReply(threadId: number, body: string, images: NewImages = {}): Promise<Reply> {
+  return post(`/api/threads/${threadId}/replies`, { body, ...images })
 }
