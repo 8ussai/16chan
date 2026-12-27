@@ -80,3 +80,68 @@ func TestLimiterManyRequestsAtOnce(t *testing.T) {
 		t.Errorf("expected 1 allowed post, got %d", allowed.Load())
 	}
 }
+
+func TestUploadLimiterWaitsOnlyAfterABlockedPicture(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		limiter := NewUploadLimiter()
+
+		for i := range 7 {
+			if allow, _ := limiter.Allow("1.1.1.1"); !allow {
+				t.Fatalf("good picture %d must not wait", i+1)
+			}
+		}
+
+		limiter.Blocked("1.1.1.1")
+		time.Sleep(4 * time.Second)
+		if allow, left := limiter.Allow("1.1.1.1"); allow || left != 6*time.Second {
+			t.Errorf("expected to wait 6s more, got %v and %v", allow, left)
+		}
+		if allow, _ := limiter.Allow("2.2.2.2"); !allow {
+			t.Error("another ip must not wait")
+		}
+		time.Sleep(6 * time.Second)
+		if allow, _ := limiter.Allow("1.1.1.1"); !allow {
+			t.Error("expected no wait after 10s")
+		}
+	})
+}
+
+func TestUploadLimiterAllows30In10Minutes(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		limiter := NewUploadLimiter()
+
+		for i := range maxUploads {
+			if allow, _ := limiter.Allow("1.1.1.1"); !allow {
+				t.Fatalf("upload %d must be allowed", i+1)
+			}
+			time.Sleep(time.Second)
+		}
+
+		// 30 seconds passed since the first one.
+		if allow, left := limiter.Allow("1.1.1.1"); allow || left != uploadPeriod-30*time.Second {
+			t.Errorf("expected to wait 9m30s, got %v and %v", allow, left)
+		}
+		time.Sleep(uploadPeriod - 30*time.Second)
+		if allow, _ := limiter.Allow("1.1.1.1"); !allow {
+			t.Error("expected a free place when the first upload is 10 minutes old")
+		}
+		if allow, left := limiter.Allow("1.1.1.1"); allow || left != time.Second {
+			t.Errorf("expected only one free place, got %v and %v", allow, left)
+		}
+	})
+}
+
+func TestUploadLimiterForgetsOldIPs(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		limiter := NewUploadLimiter()
+
+		limiter.Allow("old")
+		limiter.Blocked("old")
+		time.Sleep(uploadPeriod)
+		limiter.Allow("new")
+
+		if len(limiter.uploads) != 1 || len(limiter.blocked) != 0 {
+			t.Errorf("expected only the new ip, got %v and %v", limiter.uploads, limiter.blocked)
+		}
+	})
+}

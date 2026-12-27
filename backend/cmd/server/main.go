@@ -53,6 +53,7 @@ func run(ctx context.Context) error {
 	moderator := moderation.New(cfg.RaqeebURL)
 	threadLimiter := api.NewLimiter(time.Minute)
 	replyLimiter := api.NewLimiter(10 * time.Second)
+	uploadLimiter := api.NewUploadLimiter()
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", api.Health(pool))
@@ -62,6 +63,7 @@ func run(ctx context.Context) error {
 	mux.HandleFunc("GET /api/threads/{id}", api.GetThread(st))
 	mux.HandleFunc("POST /api/topics/{slug}/threads", api.CreateThread(st, moderator, threadLimiter))
 	mux.HandleFunc("POST /api/threads/{id}/replies", api.CreateReply(st, moderator, replyLimiter))
+	mux.HandleFunc("POST /api/images", api.UploadImage(st, moderator, uploadLimiter))
 
 	listener, err := net.Listen("tcp", ":"+cfg.Port)
 	if err != nil {
