@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -17,6 +18,7 @@ import (
 // fakePostStore knows the topic "football" and thread 1, and remembers what was saved.
 type fakePostStore struct {
 	saved   []string
+	images  store.PostImages
 	saveErr error
 }
 
@@ -34,19 +36,21 @@ func (f *fakePostStore) GetThread(ctx context.Context, id int64) (store.Thread, 
 	return store.Thread{ID: id}, nil, nil
 }
 
-func (f *fakePostStore) CreateThread(ctx context.Context, slug, title, body string) (store.Thread, error) {
+func (f *fakePostStore) CreateThread(ctx context.Context, slug, title, body string, images store.PostImages) (store.Thread, error) {
 	if f.saveErr != nil {
 		return store.Thread{}, f.saveErr
 	}
 	f.saved = append(f.saved, title, body)
+	f.images = images
 	return store.Thread{ID: 5, TopicSlug: slug, Title: title, Body: body}, nil
 }
 
-func (f *fakePostStore) CreateReply(ctx context.Context, threadID int64, body string) (store.Reply, error) {
+func (f *fakePostStore) CreateReply(ctx context.Context, threadID int64, body string, images store.PostImages) (store.Reply, error) {
 	if f.saveErr != nil {
 		return store.Reply{}, f.saveErr
 	}
 	f.saved = append(f.saved, body)
+	f.images = images
 	return store.Reply{ID: 9, ThreadID: threadID, Body: body}, nil
 }
 
@@ -127,6 +131,65 @@ func TestCreateReplyHandler(t *testing.T) {
 	}
 }
 
+func imageIDs(count int) []string {
+	var ids []string
+	for i := range count {
+		ids = append(ids, fmt.Sprintf("3f0c8a52-6a0e-4a55-9d5e-0c1f5b1f7a%02d", i))
+	}
+	return ids
+}
+
+func threadWith(ids []string, position string) string {
+	return `{"title":"عنوان",` + replyWith("نص", ids, position)[1:]
+}
+
+func replyWith(body string, ids []string, position string) string {
+	return fmt.Sprintf(`{"body":"%s","image_ids":["%s"],"image_position":"%s"}`, body, strings.Join(ids, `","`), position)
+}
+
+func TestPostWithPictures(t *testing.T) {
+	titleOnly := strings.Replace(threadWith(imageIDs(7), "left"), "نص", " ", 1)
+
+	tests := []struct {
+		name         string
+		url          string
+		body         string
+		wantIDs      []string
+		wantPosition string // empty means nil
+		wantAsked    []string
+	}{
+		{"thread: text and 7 pictures", threadsURL, threadWith(imageIDs(7), "left"), imageIDs(7), "left", []string{"عنوان", "نص"}},
+		{"thread: only pictures", threadsURL, titleOnly, imageIDs(7), "", []string{"عنوان"}},
+		{"thread: position without pictures", threadsURL, `{"title":"عنوان","body":"نص","image_position":"middle"}`, nil, "", []string{"عنوان", "نص"}},
+		{"reply: text and a picture", repliesURL, replyWith("رد", imageIDs(1), "bottom"), imageIDs(1), "bottom", []string{"رد"}},
+		{"reply: only a picture", repliesURL, replyWith("", imageIDs(1), ""), imageIDs(1), "", nil},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			s, m := &fakePostStore{}, &fakeModerator{}
+			rec := sendPost(newPostRoutes(s, m), tt.url, "1.1.1.1:1000", tt.body)
+
+			if rec.Code != http.StatusCreated {
+				t.Fatalf("expected 201, got %d: %s", rec.Code, rec.Body.String())
+			}
+			if !slices.Equal(s.images.IDs, tt.wantIDs) {
+				t.Errorf("expected the pictures %v, got %v", tt.wantIDs, s.images.IDs)
+			}
+			position := ""
+			if s.images.Position != nil {
+				position = *s.images.Position
+			}
+			if position != tt.wantPosition {
+				t.Errorf("expected the position %q, got %q", tt.wantPosition, position)
+			}
+			if !slices.Equal(m.asked, tt.wantAsked) {
+				t.Errorf("expected the model to check %q, got %q", tt.wantAsked, m.asked)
+			}
+		})
+	}
+}
+
 func TestPostErrorsSaveNothing(t *testing.T) {
 	const (
 		goodThread = `{"title":"عنوان","body":"نص"}`
@@ -160,6 +223,20 @@ func TestPostErrorsSaveNothing(t *testing.T) {
 		{"thread: moderation down", threadsURL, goodThread, down, nil, 503, `{"error":"moderation_unavailable"}`, true},
 		{"thread: topic hidden while checking", threadsURL, goodThread, nil, store.ErrNotFound, 404, `{"error":"not_found"}`, true},
 
+		{"thread: 8 pictures", threadsURL, threadWith(imageIDs(8), "top"), nil, nil, 400, `{"error":"invalid_input","field":"image_ids"}`, false},
+		{"thread: repeated picture", threadsURL, threadWith([]string{imageIDs(1)[0], strings.ToUpper(imageIDs(1)[0])}, "top"), nil, nil, 400, `{"error":"invalid_input","field":"image_ids"}`, false},
+		{"thread: not an id", threadsURL, threadWith([]string{"abc"}, "top"), nil, nil, 400, `{"error":"invalid_input","field":"image_ids"}`, false},
+		{"thread: no position", threadsURL, threadWith(imageIDs(1), ""), nil, nil, 400, `{"error":"invalid_input","field":"image_position"}`, false},
+		{"thread: unknown position", threadsURL, threadWith(imageIDs(1), "middle"), nil, nil, 400, `{"error":"invalid_input","field":"image_position"}`, false},
+		{"thread: no text and no pictures", threadsURL, `{"title":"عنوان","body":"","image_ids":[]}`, nil, nil, 400, `{"error":"invalid_input","field":"body"}`, false},
+		{"thread: pictures without a title", threadsURL, `{"image_ids":["` + imageIDs(1)[0] + `"]}`, nil, nil, 400, `{"error":"invalid_input","field":"title"}`, false},
+		{"thread: english text with a picture", threadsURL, `{"title":"عنوان","body":"hello","image_ids":["` + imageIDs(1)[0] + `"],"image_position":"top"}`, nil, nil, 400, `{"error":"not_arabic","field":"body"}`, false},
+		{"thread: picture expired", threadsURL, threadWith(imageIDs(1), "top"), nil, store.ErrImageExpired, 400, `{"error":"image_expired","field":"image_ids"}`, true},
+
+		{"reply: 2 pictures", repliesURL, replyWith("رد", imageIDs(2), "top"), nil, nil, 400, `{"error":"invalid_input","field":"image_ids"}`, false},
+		{"reply: no position", repliesURL, replyWith("رد", imageIDs(1), ""), nil, nil, 400, `{"error":"invalid_input","field":"image_position"}`, false},
+		{"reply: bad text with a picture", repliesURL, replyWith("سيء", imageIDs(1), "top"), nil, nil, 422, `{"error":"rejected","labels":["insult"]}`, true},
+		{"reply: picture expired", repliesURL, replyWith("رد", imageIDs(1), "top"), nil, store.ErrImageExpired, 400, `{"error":"image_expired","field":"image_ids"}`, true},
 		{"reply: bad id", "/api/threads/abc/replies", goodReply, nil, nil, 400, `{"error":"invalid_input","field":"id"}`, false},
 		{"reply: broken JSON", repliesURL, `{"body":5}`, nil, nil, 400, `{"error":"invalid_input","field":"body"}`, false},
 		{"reply: empty", repliesURL, `{"body":" \n "}`, nil, nil, 400, `{"error":"invalid_input","field":"body"}`, false},

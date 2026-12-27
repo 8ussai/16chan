@@ -2,9 +2,16 @@ package api
 
 import (
 	"errors"
+	"regexp"
+	"slices"
 	"strings"
 	"unicode"
 	"unicode/utf8"
+)
+
+var (
+	imagePositions = []string{"top", "bottom", "left", "right"}
+	imageID        = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 )
 
 func cleanInput(text string) string {
@@ -45,4 +52,21 @@ func checkText(cleaned string, limit int) error {
 	}
 
 	return nil
+}
+
+// checkImageIDs returns the ids in small letters, so the same id can't be sent twice in two ways.
+func checkImageIDs(ids []string, limit int) ([]string, error) {
+	if len(ids) > limit {
+		return nil, errors.New("invalid_input")
+	}
+
+	var checked []string
+	for _, id := range ids {
+		id = strings.ToLower(id)
+		if !imageID.MatchString(id) || slices.Contains(checked, id) {
+			return nil, errors.New("invalid_input")
+		}
+		checked = append(checked, id)
+	}
+	return checked, nil
 }

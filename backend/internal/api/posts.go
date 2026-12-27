@@ -7,6 +7,7 @@ import (
 	"math"
 	"net"
 	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -18,16 +19,25 @@ const (
 	titleLimit     = 100
 	bodyLimit      = 2000
 	maxRequestSize = 32 * 1024
+
+	maxThreadImages = 7
+	maxReplyImages  = 1
 )
 
 type NewThreadStore interface {
 	GetTopic(ctx context.Context, slug string) (store.Topic, error)
-	CreateThread(ctx context.Context, slug, title, body string) (store.Thread, error)
+	CreateThread(ctx context.Context, slug, title, body string, images store.PostImages) (store.Thread, error)
 }
 
 type ReplyStore interface {
 	GetThread(ctx context.Context, id int64) (store.Thread, []store.Reply, error)
-	CreateReply(ctx context.Context, threadID int64, body string) (store.Reply, error)
+	CreateReply(ctx context.Context, threadID int64, body string, images store.PostImages) (store.Reply, error)
+}
+
+type postInput struct {
+	Body          string   `json:"body"`
+	ImageIDs      []string `json:"image_ids"`
+	ImagePosition string   `json:"image_position"`
 }
 
 func CreateThread(s NewThreadStore, moderator moderation.Moderator, limiter *Limiter) http.HandlerFunc {
@@ -39,7 +49,7 @@ func CreateThread(s NewThreadStore, moderator moderation.Moderator, limiter *Lim
 
 		var input struct {
 			Title string `json:"title"`
-			Body  string `json:"body"`
+			postInput
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, maxRequestSize)
 		if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
@@ -52,9 +62,8 @@ func CreateThread(s NewThreadStore, moderator moderation.Moderator, limiter *Lim
 			writeInvalid(w, err.Error(), "title")
 			return
 		}
-		body := cleanInput(input.Body)
-		if err := checkText(body, bodyLimit); err != nil {
-			writeInvalid(w, err.Error(), "body")
+		body, images, ok := checkPost(w, input.postInput, maxThreadImages)
+		if !ok {
 			return
 		}
 
@@ -68,7 +77,7 @@ func CreateThread(s NewThreadStore, moderator moderation.Moderator, limiter *Lim
 			return
 		}
 
-		thread, err := s.CreateThread(r.Context(), topic.Slug, title, body)
+		thread, err := s.CreateThread(r.Context(), topic.Slug, title, body, images)
 		if err != nil {
 			writeStoreError(w, "create thread", err)
 			return
@@ -90,22 +99,18 @@ func CreateReply(s ReplyStore, moderator moderation.Moderator, limiter *Limiter)
 			return
 		}
 
-		var input struct {
-			Body string `json:"body"`
-		}
+		var input postInput
 		r.Body = http.MaxBytesReader(w, r.Body, maxRequestSize)
 		if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
 			writeInvalid(w, "invalid_input", "body")
 			return
 		}
 
-		body := cleanInput(input.Body)
-		if err := checkText(body, bodyLimit); err != nil {
-			writeInvalid(w, err.Error(), "body")
+		body, images, ok := checkPost(w, input, maxReplyImages)
+		if !ok {
 			return
 		}
 
-		// Check the thread before the model, because the model is slow.
 		if _, _, err := s.GetThread(r.Context(), id); err != nil {
 			writeStoreError(w, "get thread", err)
 			return
@@ -115,7 +120,7 @@ func CreateReply(s ReplyStore, moderator moderation.Moderator, limiter *Limiter)
 			return
 		}
 
-		reply, err := s.CreateReply(r.Context(), id, body)
+		reply, err := s.CreateReply(r.Context(), id, body, images)
 		if err != nil {
 			writeStoreError(w, "create reply", err)
 			return
@@ -124,8 +129,40 @@ func CreateReply(s ReplyStore, moderator moderation.Moderator, limiter *Limiter)
 	}
 }
 
-// isClean asks RaqeebNet about the texts. If they can't be posted, it sends the error.
+// checkPost cleans the text and checks the pictures of a post. If something is wrong, it sends the error.
+func checkPost(w http.ResponseWriter, input postInput, maxImages int) (string, store.PostImages, bool) {
+	ids, err := checkImageIDs(input.ImageIDs, maxImages)
+	if err != nil {
+		writeInvalid(w, err.Error(), "image_ids")
+		return "", store.PostImages{}, false
+	}
+	images := store.PostImages{IDs: ids}
+
+	body := cleanInput(input.Body)
+	if body == "" && len(ids) > 0 {
+		return body, images, true
+	}
+	if err := checkText(body, bodyLimit); err != nil {
+		writeInvalid(w, err.Error(), "body")
+		return "", store.PostImages{}, false
+	}
+
+	if len(ids) > 0 {
+		if !slices.Contains(imagePositions, input.ImagePosition) {
+			writeInvalid(w, "invalid_input", "image_position")
+			return "", store.PostImages{}, false
+		}
+		images.Position = &input.ImagePosition
+	}
+	return body, images, true
+}
+
 func isClean(w http.ResponseWriter, r *http.Request, moderator moderation.Moderator, texts ...string) bool {
+	texts = slices.DeleteFunc(texts, func(text string) bool { return text == "" })
+	if len(texts) == 0 {
+		return true
+	}
+
 	result, err := moderator.Check(r.Context(), texts...)
 	if err != nil {
 		log.Println("check text:", err)

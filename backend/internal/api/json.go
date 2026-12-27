@@ -26,6 +26,10 @@ func writeStoreError(w http.ResponseWriter, action string, err error) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
 		return
 	}
+	if errors.Is(err, store.ErrImageExpired) {
+		writeInvalid(w, "image_expired", "image_ids")
+		return
+	}
 	log.Println(action+":", err)
 	writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "internal"})
 }

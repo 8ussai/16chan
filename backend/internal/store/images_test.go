@@ -3,7 +3,13 @@ package store
 import (
 	"bytes"
 	"context"
+	"errors"
+	"slices"
+	"sync"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/8ussai/16chan/backend/db"
 )
@@ -43,5 +49,158 @@ func TestSaveImage(t *testing.T) {
 	}
 	if !unused {
 		t.Error("a new picture must not be in a post")
+	}
+}
+
+// addImages uploads pictures and deletes them after the test.
+func addImages(t *testing.T, pool *pgxpool.Pool, count int) []string {
+	t.Helper()
+	ctx := context.Background()
+	var ids []string
+	for range count {
+		id, err := New(pool).SaveImage(ctx, []byte("jpeg"), 40, 30)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ids = append(ids, id)
+	}
+	t.Cleanup(func() {
+		if _, err := pool.Exec(ctx, `DELETE FROM images WHERE id = ANY($1::uuid[])`, ids); err != nil {
+			t.Errorf("delete test images: %v", err)
+		}
+	})
+	return ids
+}
+
+// imagesOf returns the pictures of a post in order. The column is thread_id or reply_id.
+func imagesOf(t *testing.T, pool *pgxpool.Pool, column string, postID int64) []string {
+	t.Helper()
+	var ids []string
+	err := pool.QueryRow(context.Background(),
+		`SELECT array_agg(id::text ORDER BY sort_order) FROM images WHERE `+column+` = $1`, postID).Scan(&ids)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ids
+}
+
+func countThreads(t *testing.T, pool *pgxpool.Pool) int {
+	t.Helper()
+	var count int
+	err := pool.QueryRow(context.Background(), `
+		SELECT count(*) FROM threads th JOIN topics t ON t.id = th.topic_id WHERE t.slug = $1`, testSlug).Scan(&count)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return count
+}
+
+func TestPostsWithPictures(t *testing.T) {
+	ctx := context.Background()
+	pool := newTestPool(t)
+	newTestTopic(t, pool)
+	st := New(pool)
+
+	ids := addImages(t, pool, 8)
+	threadIDs, replyIDs := ids[:7], ids[7:]
+	slices.Reverse(threadIDs) // the order the visitor chose, not the order of uploading
+	left := "left"
+
+	thread, err := st.CreateThread(ctx, testSlug, "عنوان", "نص", PostImages{IDs: threadIDs, Position: &left})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reply, err := st.CreateReply(ctx, thread.ID, "", PostImages{IDs: replyIDs})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := imagesOf(t, pool, "thread_id", thread.ID); !slices.Equal(got, threadIDs) {
+		t.Errorf("thread: expected the pictures %v, got %v", threadIDs, got)
+	}
+	if got := imagesOf(t, pool, "reply_id", reply.ID); !slices.Equal(got, replyIDs) {
+		t.Errorf("reply: expected the pictures %v, got %v", replyIDs, got)
+	}
+
+	var threadPosition, replyPosition *string
+	err = pool.QueryRow(ctx, `
+		SELECT th.image_position, r.image_position
+		FROM threads th JOIN replies r ON r.thread_id = th.id WHERE th.id = $1`,
+		thread.ID).Scan(&threadPosition, &replyPosition)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if threadPosition == nil || *threadPosition != left || replyPosition != nil {
+		t.Errorf("expected left and nil, got %v and %v", threadPosition, replyPosition)
+	}
+}
+
+func TestExpiredPicturesSaveNothing(t *testing.T) {
+	ctx := context.Background()
+	pool := newTestPool(t)
+	newTestTopic(t, pool)
+	st := New(pool)
+
+	ids := addImages(t, pool, 2)
+	used, unused := ids[0], ids[1]
+	first, err := st.CreateThread(ctx, testSlug, "الأول", "", PostImages{IDs: []string{used}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := addThread(t, pool, "old", time.Hour)
+	_, before := threadState(t, pool, old)
+
+	for name, bad := range map[string]string{
+		"already used": used,
+		"deleted":      "00000000-0000-4000-8000-000000000000",
+	} {
+		images := PostImages{IDs: []string{unused, bad}}
+		if _, err := st.CreateThread(ctx, testSlug, "عنوان", "", images); !errors.Is(err, ErrImageExpired) {
+			t.Errorf("%s, thread: expected ErrImageExpired, got %v", name, err)
+		}
+		if _, err := st.CreateReply(ctx, old, "", images); !errors.Is(err, ErrImageExpired) {
+			t.Errorf("%s, reply: expected ErrImageExpired, got %v", name, err)
+		}
+	}
+
+	if count := countThreads(t, pool); count != 2 {
+		t.Errorf("expected only the 2 good threads, got %d", count)
+	}
+	if replies, after := threadState(t, pool, old); replies != 0 || !after.Equal(before) {
+		t.Error("the refused reply must not be saved or extend the thread")
+	}
+	if got := imagesOf(t, pool, "thread_id", first.ID); !slices.Equal(got, []string{used}) {
+		t.Errorf("the first thread must keep its picture, got %v", got)
+	}
+	// The good picture is still free, so the visitor can post it again.
+	if _, err := st.CreateReply(ctx, old, "", PostImages{IDs: []string{unused}}); err != nil {
+		t.Errorf("expected the unused picture to work, got %v", err)
+	}
+}
+
+func TestTwoPostsAtOnceCantShareAPicture(t *testing.T) {
+	pool := newTestPool(t)
+	newTestTopic(t, pool)
+	images := PostImages{IDs: addImages(t, pool, 1)}
+
+	errs := make([]error, 8)
+	var wg sync.WaitGroup
+	for i := range errs {
+		wg.Go(func() {
+			_, errs[i] = New(pool).CreateThread(context.Background(), testSlug, "عنوان", "", images)
+		})
+	}
+	wg.Wait()
+
+	saved := 0
+	for _, err := range errs {
+		if err == nil {
+			saved++
+		} else if !errors.Is(err, ErrImageExpired) {
+			t.Errorf("expected ErrImageExpired, got %v", err)
+		}
+	}
+	if count := countThreads(t, pool); saved != 1 || count != 1 {
+		t.Errorf("expected exactly 1 thread, got %d saved and %d in the database", saved, count)
 	}
 }

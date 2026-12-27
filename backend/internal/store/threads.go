@@ -114,10 +114,10 @@ func (s *Store) GetThread(ctx context.Context, id int64) (Thread, []Reply, error
 	return thread, replies, nil
 }
 
-func (s *Store) CreateThread(ctx context.Context, slug, title, body string) (Thread, error) {
+func (s *Store) CreateThread(ctx context.Context, slug, title, body string, images PostImages) (Thread, error) {
 	const query = `
-		INSERT INTO threads (topic_id, title, body)
-		SELECT id, $2, $3
+		INSERT INTO threads (topic_id, title, body, image_position)
+		SELECT id, $2, $3, $4
 		FROM topics
 		WHERE slug = $1 AND is_active
 		RETURNING id, title, body, created_at, last_activity_at,
@@ -125,14 +125,20 @@ func (s *Store) CreateThread(ctx context.Context, slug, title, body string) (Thr
 	`
 
 	var t Thread
-	err := s.pool.QueryRow(ctx, query, slug, title, body).Scan(
-		&t.ID,
-		&t.Title,
-		&t.Body,
-		&t.CreatedAt,
-		&t.LastActivityAt,
-		&t.ExpiresAt,
-	)
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, query, slug, title, body, images.Position).Scan(
+			&t.ID,
+			&t.Title,
+			&t.Body,
+			&t.CreatedAt,
+			&t.LastActivityAt,
+			&t.ExpiresAt,
+		)
+		if err != nil {
+			return err
+		}
+		return connectImages(ctx, tx, "thread_id", t.ID, images.IDs)
+	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return Thread{}, ErrNotFound
@@ -145,7 +151,7 @@ func (s *Store) CreateThread(ctx context.Context, slug, title, body string) (Thr
 	return t, nil
 }
 
-func (s *Store) CreateReply(ctx context.Context, threadID int64, body string) (Reply, error) {
+func (s *Store) CreateReply(ctx context.Context, threadID int64, body string, images PostImages) (Reply, error) {
 	const updateThread = `
 		UPDATE threads th
 		SET last_activity_at = now()
@@ -156,8 +162,8 @@ func (s *Store) CreateReply(ctx context.Context, threadID int64, body string) (R
 		  AND th.last_activity_at > now() - interval '48 hours'
 	`
 	const insertReply = `
-		INSERT INTO replies (thread_id, body)
-		VALUES ($1, $2)
+		INSERT INTO replies (thread_id, body, image_position)
+		VALUES ($1, $2, $3)
 		RETURNING id, thread_id, body, created_at
 	`
 
@@ -171,12 +177,16 @@ func (s *Store) CreateReply(ctx context.Context, threadID int64, body string) (R
 			return ErrNotFound
 		}
 
-		return tx.QueryRow(ctx, insertReply, threadID, body).Scan(
+		err = tx.QueryRow(ctx, insertReply, threadID, body, images.Position).Scan(
 			&reply.ID,
 			&reply.ThreadID,
 			&reply.Body,
 			&reply.CreatedAt,
 		)
+		if err != nil {
+			return err
+		}
+		return connectImages(ctx, tx, "reply_id", reply.ID, images.IDs)
 	})
 	if err != nil {
 		return Reply{}, err

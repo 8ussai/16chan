@@ -243,7 +243,7 @@ func TestCreateThread(t *testing.T) {
 	newTestTopic(t, pool)
 	st := New(pool)
 
-	created, err := st.CreateThread(ctx, testSlug, "العنوان", "النص")
+	created, err := st.CreateThread(ctx, testSlug, "العنوان", "النص", PostImages{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -273,12 +273,12 @@ func TestCreateThreadRefused(t *testing.T) {
 	newTestTopic(t, pool)
 	st := New(pool)
 
-	if _, err := st.CreateThread(ctx, "test-missing", "عنوان", "نص"); !errors.Is(err, ErrNotFound) {
+	if _, err := st.CreateThread(ctx, "test-missing", "عنوان", "نص", PostImages{}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("missing topic: expected ErrNotFound, got %v", err)
 	}
 
 	hideTestTopic(t, pool)
-	if _, err := st.CreateThread(ctx, testSlug, "عنوان", "نص"); !errors.Is(err, ErrNotFound) {
+	if _, err := st.CreateThread(ctx, testSlug, "عنوان", "نص", PostImages{}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("hidden topic: expected ErrNotFound, got %v", err)
 	}
 
@@ -304,7 +304,7 @@ func TestCreateReplyExtendsTheThread(t *testing.T) {
 	other := addThread(t, pool, "other", time.Hour)
 	_, otherBefore := threadState(t, pool, other)
 
-	created, err := st.CreateReply(ctx, id, "رد")
+	created, err := st.CreateReply(ctx, id, "رد", PostImages{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -338,7 +338,7 @@ func TestCreateReplyRefused(t *testing.T) {
 	expired := addThread(t, pool, "expired", 49*time.Hour)
 	_, expiredBefore := threadState(t, pool, expired)
 
-	if _, err := st.CreateReply(ctx, expired, "رد"); !errors.Is(err, ErrNotFound) {
+	if _, err := st.CreateReply(ctx, expired, "رد", PostImages{}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("expired thread: expected ErrNotFound, got %v", err)
 	}
 	replies, expiredAfter := threadState(t, pool, expired)
@@ -346,12 +346,12 @@ func TestCreateReplyRefused(t *testing.T) {
 		t.Error("the expired thread must not change")
 	}
 
-	if _, err := st.CreateReply(ctx, 0, "رد"); !errors.Is(err, ErrNotFound) {
+	if _, err := st.CreateReply(ctx, 0, "رد", PostImages{}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("missing thread: expected ErrNotFound, got %v", err)
 	}
 
 	hideTestTopic(t, pool)
-	if _, err := st.CreateReply(ctx, active, "رد"); !errors.Is(err, ErrNotFound) {
+	if _, err := st.CreateReply(ctx, active, "رد", PostImages{}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("hidden topic: expected ErrNotFound, got %v", err)
 	}
 	if replies, _ := threadState(t, pool, active); replies != 0 {
@@ -367,7 +367,7 @@ func TestCreateReplyUndoesTheUpdateWhenItFails(t *testing.T) {
 	_, before := threadState(t, pool, id)
 
 	// Postgres refuses \x00 in a text, so the insert fails after the update.
-	if _, err := New(pool).CreateReply(context.Background(), id, "نص\x00"); err == nil {
+	if _, err := New(pool).CreateReply(context.Background(), id, "نص\x00", PostImages{}); err == nil {
 		t.Fatal("expected an error, got nil")
 	}
 
