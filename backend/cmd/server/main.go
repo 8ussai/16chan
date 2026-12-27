@@ -50,11 +50,27 @@ func run(ctx context.Context) error {
 
 	st := store.New(pool)
 	moderator := moderation.New(cfg.RaqeebURL)
+	go cleanImages(ctx, st.DeleteOldImages)
+
+	listener, err := net.Listen("tcp", ":"+cfg.Port)
+	if err != nil {
+		return err
+	}
+	log.Println("listening on port", cfg.Port)
+
+	handler := api.LogRequests(api.RecoverPanic(api.RealIP(cfg.TrustedProxy, newRoutes(pool, st, moderator))))
+	return serve(ctx, newServer(handler), listener)
+}
+
+type moderator interface {
+	moderation.Moderator
+	moderation.ImageModerator
+}
+
+func newRoutes(pool *pgxpool.Pool, st *store.Store, moderator moderator) http.Handler {
 	threadLimiter := api.NewLimiter(time.Minute)
 	replyLimiter := api.NewLimiter(10 * time.Second)
 	uploadLimiter := api.NewUploadLimiter()
-
-	go cleanImages(ctx, st.DeleteOldImages)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", api.Health(pool))
@@ -66,13 +82,5 @@ func run(ctx context.Context) error {
 	mux.HandleFunc("POST /api/threads/{id}/replies", api.CreateReply(st, moderator, replyLimiter))
 	mux.HandleFunc("GET /api/images/{id}", api.GetImage(st))
 	mux.HandleFunc("POST /api/images", api.UploadImage(st, moderator, uploadLimiter))
-
-	listener, err := net.Listen("tcp", ":"+cfg.Port)
-	if err != nil {
-		return err
-	}
-	log.Println("listening on port", cfg.Port)
-
-	handler := api.LogRequests(api.RecoverPanic(api.RealIP(cfg.TrustedProxy, mux)))
-	return serve(ctx, newServer(handler), listener)
+	return mux
 }
