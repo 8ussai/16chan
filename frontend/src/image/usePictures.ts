@@ -114,6 +114,13 @@ export function usePictures(limit: number) {
     setTooMany(false)
   }
 
+  function move(key: number, place: number) {
+    const moved = latest.current.find((picture) => picture.key === key)
+    if (!moved) return
+    const others = latest.current.filter((picture) => picture !== moved)
+    update(others.toSpliced(place, 0, moved))
+  }
+
   function retry(key: number) {
     change(key, { status: 'waiting', error: undefined })
     work()
@@ -157,6 +164,7 @@ export function usePictures(limit: number) {
     ready: pictures.every(({ status }) => status === 'ready'),
     add,
     remove,
+    move,
     retry,
     clear,
     publish,

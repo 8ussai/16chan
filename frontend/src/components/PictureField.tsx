@@ -1,7 +1,8 @@
-import { useId, useRef, type ChangeEvent } from 'react'
+import { useId, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import { errorMessage } from '../api/errorMessage.ts'
 import type { Picture, Pictures } from '../image/usePictures.ts'
 import { Button } from './Button.tsx'
+import { useDragOrder } from './useDragOrder.ts'
 
 const STATUS: Record<Picture['status'], string> = {
   waiting: 'تنتظر',
@@ -11,17 +12,23 @@ const STATUS: Record<Picture['status'], string> = {
   failed: 'لم تُفحص',
 }
 
+/** The page is right to left, so the left arrow is the next place. */
+const ARROWS: Record<string, number> = { ArrowRight: -1, ArrowUp: -1, ArrowLeft: 1, ArrowDown: 1 }
+
 type PictureFieldProps = {
   pictures: Pictures
   limit: number
   disabled?: boolean
 }
 
-/** Adds, shows and removes the pictures of a post, with the state of each one. */
-export function PictureField({ pictures: { pictures, tooMany, add, remove, retry }, limit, disabled }: PictureFieldProps) {
+/** Adds, shows, sorts and removes the pictures of a post, with the state of each one. */
+export function PictureField({ pictures: state, limit, disabled }: PictureFieldProps) {
+  const { pictures, tooMany, add, remove, retry } = state
   const labelId = useId()
   const field = useRef<HTMLDivElement>(null)
   const input = useRef<HTMLInputElement>(null)
+  const [moved, setMoved] = useState('')
+  const { list, drag, handlers } = useDragOrder(moveTo)
   const problems = pictures.flatMap(({ key, error }, index) => (error ? [{ key, error, place: index + 1 }] : []))
 
   function handleFiles(event: ChangeEvent<HTMLInputElement>) {
@@ -36,6 +43,28 @@ export function PictureField({ pictures: { pictures, tooMany, add, remove, retry
     field.current?.focus()
   }
 
+  function moveTo(key: number, place: number) {
+    state.move(key, place)
+    setMoved(`الصورة الآن في المكان ${place + 1} من ${pictures.length}.`)
+  }
+
+  function handleArrows(event: KeyboardEvent, key: number, place: number) {
+    const next = place + (ARROWS[event.key] ?? 0)
+    if (next === place) return
+    event.preventDefault() // the arrows also scroll the page
+    if (next >= 0 && next < pictures.length) moveTo(key, next)
+  }
+
+  /** The dragged picture follows the finger, and the place under it is marked. */
+  function dragProps(key: number, index: number, status: string) {
+    if (drag?.key === key) {
+      const style = { transform: `translate(${drag.x - drag.startX}px, ${drag.y - drag.startY}px)` }
+      return { className: `picture picture-${status} picture-dragged`, style }
+    }
+    const isTarget = drag !== null && drag.to === index
+    return { className: `picture picture-${status}${isTarget ? ' picture-target' : ''}` }
+  }
+
   return (
     <div ref={field} className="field picture-field" role="group" aria-labelledby={labelId} tabIndex={-1}>
       <p id={labelId} className="field-label">
@@ -43,11 +72,21 @@ export function PictureField({ pictures: { pictures, tooMany, add, remove, retry
       </p>
 
       {pictures.length > 0 && (
-        <ol className="picture-list">
+        <ol ref={list} className="picture-list">
           {pictures.map(({ key, status, file, preview }, index) => (
-            <li key={key} className={`picture picture-${status}`}>
+            <li key={key} {...dragProps(key, index, status)}>
               {preview && <img src={preview} alt={`الصورة ${index + 1}`} draggable={false} />}
               <span className="picture-status">{STATUS[status]}</span>
+              {pictures.length > 1 && (
+                <button
+                  type="button"
+                  className="picture-button picture-grip"
+                  aria-label={`غيّر مكان الصورة ${index + 1} بالأسهم`}
+                  onKeyDown={(event) => handleArrows(event, key, index)}
+                  disabled={disabled}
+                  {...handlers(key, index)}
+                />
+              )}
               <button
                 type="button"
                 className="picture-button picture-remove"
@@ -66,6 +105,11 @@ export function PictureField({ pictures: { pictures, tooMany, add, remove, retry
           ))}
         </ol>
       )}
+
+      {pictures.length > 1 && <p className="field-hint">اسحب الصور من النقاط لترتيبها. الأولى تظهر في قائمة المواضيع.</p>}
+      <p className="sr-only" role="status">
+        {moved}
+      </p>
 
       {problems.map(({ key, error, place }) => (
         <p key={key} className="field-error" role="alert">
