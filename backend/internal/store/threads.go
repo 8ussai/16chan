@@ -12,12 +12,13 @@ const PageSize = 20
 
 var ErrNotFound = errors.New("not found")
 
-// The columns must be in the same order as the fields of Thread.
+// The columns must be in the same order as the fields of Thread. Images come from listImages.
 const selectActiveThreads = `
 	SELECT th.id, t.slug, th.title, th.body,
 	       (SELECT count(*) FROM replies r WHERE r.thread_id = th.id),
 	       th.created_at, th.last_activity_at,
-	       th.last_activity_at + interval '48 hours'
+	       th.last_activity_at + interval '48 hours',
+	       th.image_position
 	FROM threads th
 	JOIN topics t ON t.id = th.topic_id
 	WHERE t.is_active
@@ -32,13 +33,17 @@ type Thread struct {
 	CreatedAt      time.Time `json:"created_at"`
 	LastActivityAt time.Time `json:"last_activity_at"`
 	ExpiresAt      time.Time `json:"expires_at"`
+	ImagePosition  *string   `json:"image_position"`
+	Images         []Image   `json:"images" db:"-"`
 }
 
 type Reply struct {
-	ID        int64     `json:"id"`
-	ThreadID  int64     `json:"thread_id"`
-	Body      string    `json:"body"`
-	CreatedAt time.Time `json:"created_at"`
+	ID            int64     `json:"id"`
+	ThreadID      int64     `json:"thread_id"`
+	Body          string    `json:"body"`
+	CreatedAt     time.Time `json:"created_at"`
+	ImagePosition *string   `json:"image_position"`
+	Images        []Image   `json:"images" db:"-"`
 }
 
 func (t *Thread) toUTC() {
@@ -79,7 +84,17 @@ func (s *Store) ListThreads(ctx context.Context, slug string, page int) ([]Threa
 		threads = threads[:PageSize]
 		hasMore = true
 	}
+
+	var ids []int64
+	for _, thread := range threads {
+		ids = append(ids, thread.ID)
+	}
+	images, err := listImages(ctx, s.pool, "thread_id", ids)
+	if err != nil {
+		return nil, false, err
+	}
 	for i := range threads {
+		threads[i].Images = images[threads[i].ID]
 		threads[i].toUTC()
 	}
 	return threads, hasMore, nil
@@ -99,8 +114,14 @@ func (s *Store) GetThread(ctx context.Context, id int64) (Thread, []Reply, error
 	}
 	thread.toUTC()
 
+	images, err := listImages(ctx, s.pool, "thread_id", []int64{id})
+	if err != nil {
+		return Thread{}, nil, err
+	}
+	thread.Images = images[id]
+
 	rows, err = s.pool.Query(ctx,
-		`SELECT id, thread_id, body, created_at FROM replies WHERE thread_id = $1 ORDER BY id`, id)
+		`SELECT id, thread_id, body, created_at, image_position FROM replies WHERE thread_id = $1 ORDER BY id`, id)
 	if err != nil {
 		return Thread{}, nil, err
 	}
@@ -108,7 +129,17 @@ func (s *Store) GetThread(ctx context.Context, id int64) (Thread, []Reply, error
 	if err != nil {
 		return Thread{}, nil, err
 	}
+
+	var replyIDs []int64
+	for _, reply := range replies {
+		replyIDs = append(replyIDs, reply.ID)
+	}
+	images, err = listImages(ctx, s.pool, "reply_id", replyIDs)
+	if err != nil {
+		return Thread{}, nil, err
+	}
 	for i := range replies {
+		replies[i].Images = images[replies[i].ID]
 		replies[i].CreatedAt = replies[i].CreatedAt.UTC()
 	}
 	return thread, replies, nil
@@ -137,7 +168,8 @@ func (s *Store) CreateThread(ctx context.Context, slug, title, body string, imag
 		if err != nil {
 			return err
 		}
-		return connectImages(ctx, tx, "thread_id", t.ID, images.IDs)
+		t.Images, err = connectImages(ctx, tx, "thread_id", t.ID, images.IDs)
+		return err
 	})
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -147,6 +179,7 @@ func (s *Store) CreateThread(ctx context.Context, slug, title, body string, imag
 	}
 
 	t.TopicSlug = slug
+	t.ImagePosition = images.Position
 	t.toUTC()
 	return t, nil
 }
@@ -186,12 +219,14 @@ func (s *Store) CreateReply(ctx context.Context, threadID int64, body string, im
 		if err != nil {
 			return err
 		}
-		return connectImages(ctx, tx, "reply_id", reply.ID, images.IDs)
+		reply.Images, err = connectImages(ctx, tx, "reply_id", reply.ID, images.IDs)
+		return err
 	})
 	if err != nil {
 		return Reply{}, err
 	}
 
+	reply.ImagePosition = images.Position
 	reply.CreatedAt = reply.CreatedAt.UTC()
 	return reply, nil
 }

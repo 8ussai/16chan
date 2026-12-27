@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"sync"
 	"testing"
@@ -133,6 +134,115 @@ func TestPostsWithPictures(t *testing.T) {
 	if threadPosition == nil || *threadPosition != left || replyPosition != nil {
 		t.Errorf("expected left and nil, got %v and %v", threadPosition, replyPosition)
 	}
+}
+
+func TestReadPictures(t *testing.T) {
+	ctx := context.Background()
+	pool := newTestPool(t)
+	newTestTopic(t, pool)
+	st := New(pool)
+
+	ids := addImages(t, pool, 4)
+	image := func(i int) Image { return Image{URL: "/api/images/" + ids[i], Width: 40, Height: 30} }
+	right := "right"
+
+	two, err := st.CreateThread(ctx, testSlug, "صورتان", "نص", PostImages{IDs: []string{ids[1], ids[0]}, Position: &right})
+	if err != nil {
+		t.Fatal(err)
+	}
+	none, err := st.CreateThread(ctx, testSlug, "بلا صور", "نص", PostImages{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	one, err := st.CreateThread(ctx, testSlug, "صورة", "", PostImages{IDs: []string{ids[2]}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pictureReply, err := st.CreateReply(ctx, one.ID, "", PostImages{IDs: []string{ids[3]}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	textReply, err := st.CreateReply(ctx, one.ID, "رد", PostImages{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := map[int64][]Image{two.ID: {image(1), image(0)}, none.ID: {}, one.ID: {image(2)}}
+	threads, _, err := st.ListThreads(ctx, testSlug, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(threads) != 3 {
+		t.Fatalf("expected 3 threads, got %d", len(threads))
+	}
+	for _, thread := range append(threads, two, none, one) {
+		if !reflect.DeepEqual(thread.Images, want[thread.ID]) {
+			t.Errorf("%s: expected %v, got %v", thread.Title, want[thread.ID], thread.Images)
+		}
+		if hasPosition := thread.ImagePosition != nil && *thread.ImagePosition == right; hasPosition != (thread.ID == two.ID) {
+			t.Errorf("%s: unexpected position %v", thread.Title, thread.ImagePosition)
+		}
+	}
+
+	_, replies, err := st.GetThread(ctx, one.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(pictureReply.Images, []Image{image(3)}) {
+		t.Errorf("unexpected pictures of the reply: %v", pictureReply.Images)
+	}
+	if expected := []Reply{pictureReply, textReply}; !reflect.DeepEqual(replies, expected) {
+		t.Errorf("the saved replies are different:\n got %+v\nwant %+v", replies, expected)
+	}
+}
+
+func TestGetImageOnlyInActivePosts(t *testing.T) {
+	ctx := context.Background()
+	pool := newTestPool(t)
+	newTestTopic(t, pool)
+	st := New(pool)
+
+	ids := addImages(t, pool, 3)
+	inThread, inReply, unused := ids[0], ids[1], ids[2]
+	thread, err := st.CreateThread(ctx, testSlug, "عنوان", "", PostImages{IDs: []string{inThread}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.CreateReply(ctx, thread.ID, "", PostImages{IDs: []string{inReply}}); err != nil {
+		t.Fatal(err)
+	}
+
+	check := func(name, id string, wantFound bool) {
+		t.Helper()
+		data, err := st.GetImage(ctx, id)
+		if wantFound && (err != nil || string(data) != "jpeg") {
+			t.Errorf("%s: expected the picture, got %q and %v", name, data, err)
+		}
+		if !wantFound && !errors.Is(err, ErrNotFound) {
+			t.Errorf("%s: expected ErrNotFound, got %v", name, err)
+		}
+	}
+	setAge := func(age time.Duration) {
+		t.Helper()
+		_, err := pool.Exec(ctx, `UPDATE threads SET last_activity_at = now() - make_interval(secs => $2) WHERE id = $1`,
+			thread.ID, age.Seconds())
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	check("not in a post", unused, false)
+	check("missing", "00000000-0000-4000-8000-000000000000", false)
+	setAge(47 * time.Hour)
+	check("thread, 47 hours", inThread, true)
+	check("reply, 47 hours", inReply, true)
+	setAge(49 * time.Hour)
+	check("thread, 49 hours", inThread, false)
+	check("reply, 49 hours", inReply, false)
+	setAge(time.Hour)
+	hideTestTopic(t, pool)
+	check("thread in a hidden topic", inThread, false)
+	check("reply in a hidden topic", inReply, false)
 }
 
 func TestExpiredPicturesSaveNothing(t *testing.T) {

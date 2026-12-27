@@ -11,6 +11,8 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+
+	"github.com/8ussai/16chan/backend/internal/store"
 )
 
 type fakeImageStore struct {
@@ -36,6 +38,16 @@ type fakeImageModerator struct {
 func (f *fakeImageModerator) CheckImage(ctx context.Context, jpeg []byte) (bool, error) {
 	f.asked = jpeg
 	return f.err == nil && !f.blocked, f.err
+}
+
+func (f *fakeImageStore) GetImage(ctx context.Context, id string) ([]byte, error) {
+	if f.err != nil {
+		return nil, f.err
+	}
+	if id != imageIDs(1)[0] {
+		return nil, store.ErrNotFound
+	}
+	return []byte("jpeg"), nil
 }
 
 func newJPEG(t *testing.T, width, height int) []byte {
@@ -171,5 +183,61 @@ func TestUploadImageWaitsAfterABlockedPicture(t *testing.T) {
 	}
 	if got := strings.TrimSpace(rec.Body.String()); got != `{"error":"rate_limited"}` {
 		t.Errorf("unexpected JSON: %s", got)
+	}
+}
+
+func getImage(s ImageStore, id string) *httptest.ResponseRecorder {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/images/{id}", GetImage(s))
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest("GET", "/api/images/"+id, nil))
+	return rec
+}
+
+func TestGetImage(t *testing.T) {
+	rec := getImage(&fakeImageStore{}, imageIDs(1)[0])
+
+	if rec.Code != http.StatusOK || rec.Body.String() != "jpeg" {
+		t.Fatalf("expected the picture, got %d: %s", rec.Code, rec.Body.String())
+	}
+	for name, want := range map[string]string{
+		"Content-Type":           "image/jpeg",
+		"Content-Length":         "4",
+		"X-Content-Type-Options": "nosniff",
+		"Cache-Control":          "private, max-age=3600",
+	} {
+		if got := rec.Header().Get(name); got != want {
+			t.Errorf("expected %s %q, got %q", name, want, got)
+		}
+	}
+}
+
+func TestGetImageErrors(t *testing.T) {
+	tests := []struct {
+		name     string
+		id       string
+		err      error
+		wantCode int
+		wantBody string
+	}{
+		{"missing", imageIDs(2)[1], nil, 404, `{"error":"not_found"}`},
+		{"not an id", "abc", nil, 404, `{"error":"not_found"}`},
+		{"database error", imageIDs(1)[0], errors.New("down"), 500, `{"error":"internal"}`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rec := getImage(&fakeImageStore{err: tt.err}, tt.id)
+
+			if rec.Code != tt.wantCode {
+				t.Errorf("expected %d, got %d", tt.wantCode, rec.Code)
+			}
+			if got := strings.TrimSpace(rec.Body.String()); got != tt.wantBody {
+				t.Errorf("expected %s, got %s", tt.wantBody, got)
+			}
+			if got := rec.Header().Get("Cache-Control"); got != "" {
+				t.Errorf("an error must not be cached, got %q", got)
+			}
+		})
 	}
 }

@@ -63,6 +63,7 @@ func run(ctx context.Context) error {
 	mux.HandleFunc("GET /api/threads/{id}", api.GetThread(st))
 	mux.HandleFunc("POST /api/topics/{slug}/threads", api.CreateThread(st, moderator, threadLimiter))
 	mux.HandleFunc("POST /api/threads/{id}/replies", api.CreateReply(st, moderator, replyLimiter))
+	mux.HandleFunc("GET /api/images/{id}", api.GetImage(st))
 	mux.HandleFunc("POST /api/images", api.UploadImage(st, moderator, uploadLimiter))
 
 	listener, err := net.Listen("tcp", ":"+cfg.Port)

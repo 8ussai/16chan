@@ -8,8 +8,11 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strconv"
+	"strings"
 
 	"github.com/8ussai/16chan/backend/internal/moderation"
+	"github.com/8ussai/16chan/backend/internal/store"
 )
 
 const (
@@ -20,6 +23,7 @@ const (
 
 type ImageStore interface {
 	SaveImage(ctx context.Context, data []byte, width, height int) (string, error)
+	GetImage(ctx context.Context, id string) ([]byte, error)
 }
 
 func UploadImage(s ImageStore, moderator moderation.ImageModerator, limiter *UploadLimiter) http.HandlerFunc {
@@ -66,6 +70,30 @@ func UploadImage(s ImageStore, moderator moderation.ImageModerator, limiter *Upl
 			return
 		}
 		writeJSON(w, http.StatusCreated, map[string]any{"id": id, "width": width, "height": height})
+	}
+}
+
+func GetImage(s ImageStore) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id := strings.ToLower(r.PathValue("id"))
+		if !imageID.MatchString(id) {
+			writeStoreError(w, "get image", store.ErrNotFound)
+			return
+		}
+
+		picture, err := s.GetImage(r.Context(), id)
+		if err != nil {
+			writeStoreError(w, "get image", err)
+			return
+		}
+
+		w.Header().Set("Content-Type", "image/jpeg")
+		w.Header().Set("Content-Length", strconv.Itoa(len(picture)))
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Cache-Control", "private, max-age=3600")
+		if _, err := w.Write(picture); err != nil {
+			log.Println("write image:", err)
+		}
 	}
 }
 

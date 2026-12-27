@@ -20,6 +20,8 @@ type fakeThreadStore struct {
 	gotPage int
 }
 
+var testPosition = "left"
+
 var testThread = store.Thread{
 	ID:             1,
 	TopicSlug:      "football",
@@ -29,10 +31,13 @@ var testThread = store.Thread{
 	CreatedAt:      time.Date(2026, 12, 25, 10, 0, 0, 0, time.UTC),
 	LastActivityAt: time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC),
 	ExpiresAt:      time.Date(2026, 12, 27, 12, 0, 0, 0, time.UTC),
+	ImagePosition:  &testPosition,
+	Images:         []store.Image{{URL: "/api/images/abc", Width: 1200, Height: 800}},
 }
 
 const testThreadJSON = `{"id":1,"topic_slug":"football","title":"عنوان","body":"نص","reply_count":1,` +
-	`"created_at":"2026-12-25T10:00:00Z","last_activity_at":"2026-12-25T12:00:00Z","expires_at":"2026-12-27T12:00:00Z"}`
+	`"created_at":"2026-12-25T10:00:00Z","last_activity_at":"2026-12-25T12:00:00Z","expires_at":"2026-12-27T12:00:00Z",` +
+	`"image_position":"left","images":[{"url":"/api/images/abc","width":1200,"height":800}]}`
 
 func (f *fakeThreadStore) GetTopic(ctx context.Context, slug string) (store.Topic, error) {
 	if slug != "football" {
@@ -53,7 +58,7 @@ func (f *fakeThreadStore) GetThread(ctx context.Context, id int64) (store.Thread
 	if id != 1 {
 		return store.Thread{}, nil, store.ErrNotFound
 	}
-	return testThread, []store.Reply{{ID: 9, ThreadID: 1, Body: "رد", CreatedAt: testThread.LastActivityAt}}, nil
+	return testThread, []store.Reply{{ID: 9, ThreadID: 1, Body: "رد", CreatedAt: testThread.LastActivityAt, Images: []store.Image{}}}, nil
 }
 
 func getThreads(s ThreadStore, url string) *httptest.ResponseRecorder {
@@ -115,7 +120,7 @@ func TestGetThread(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", rec.Code, rec.Body.String())
 	}
-	want := `{"replies":[{"id":9,"thread_id":1,"body":"رد","created_at":"2026-12-25T12:00:00Z"}],"thread":` + testThreadJSON + `}`
+	want := `{"replies":[{"id":9,"thread_id":1,"body":"رد","created_at":"2026-12-25T12:00:00Z","image_position":null,"images":[]}],"thread":` + testThreadJSON + `}`
 	if got := strings.TrimSpace(rec.Body.String()); got != want {
 		t.Errorf("unexpected JSON:\n got %s\nwant %s", got, want)
 	}

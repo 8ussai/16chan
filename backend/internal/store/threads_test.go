@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -259,7 +260,7 @@ func TestCreateThread(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if saved != created {
+	if !reflect.DeepEqual(saved, created) {
 		t.Errorf("the saved thread is different:\n got %+v\nwant %+v", saved, created)
 	}
 	if len(replies) != 0 {
@@ -316,7 +317,7 @@ func TestCreateReplyExtendsTheThread(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(replies) != 1 || replies[0] != created {
+	if len(replies) != 1 || !reflect.DeepEqual(replies[0], created) {
 		t.Errorf("expected only the new reply, got %+v", replies)
 	}
 	if !thread.LastActivityAt.Equal(created.CreatedAt) {
