@@ -1,9 +1,12 @@
 import { useState, type SubmitEvent } from 'react'
-import { ApiError, createThread, type Thread } from '../api/client.ts'
+import { ApiError, createThread, type ImagePosition, type Thread } from '../api/client.ts'
 import { errorMessage } from '../api/errorMessage.ts'
 import { useSubmit } from '../api/useSubmit.ts'
-import { BODY_LIMIT, checkText, TITLE_LIMIT } from '../text/validate.ts'
+import { usePictures } from '../image/usePictures.ts'
+import { BODY_LIMIT, checkText, textLength, THREAD_IMAGES, TITLE_LIMIT } from '../text/validate.ts'
 import { Button } from './Button.tsx'
+import { PictureField } from './PictureField.tsx'
+import { PositionPicker } from './PositionPicker.tsx'
 import { TextField } from './TextField.tsx'
 
 type ThreadFormProps = {
@@ -15,7 +18,12 @@ export function ThreadForm({ slug, onCreated }: ThreadFormProps) {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [problems, setProblems] = useState<{ title?: string; body?: string }>({})
+  const pictures = usePictures(THREAD_IMAGES)
+  const [position, setPosition] = useState<ImagePosition>('top')
   const { sending, error, submit } = useSubmit()
+
+  const hasPictures = pictures.pictures.length > 0
+  const hasText = textLength(body) > 0
 
   // The server can say which field is wrong. Other errors are shown above the button.
   const serverField = error instanceof ApiError ? error.field : undefined
@@ -24,11 +32,16 @@ export function ThreadForm({ slug, onCreated }: ThreadFormProps) {
 
   function handleSubmit(event: SubmitEvent) {
     event.preventDefault()
-    const found = { title: checkText(title, TITLE_LIMIT), body: checkText(body, BODY_LIMIT) }
+    const found = { title: checkText(title, TITLE_LIMIT), body: hasText || !hasPictures ? checkText(body, BODY_LIMIT) : undefined }
     setProblems(found)
     if (found.title || found.body) return
 
-    submit(async () => onCreated(await createThread(slug, title.trim(), body.trim())))
+    submit(async () => {
+      const thread = await pictures.publish(hasText ? position : undefined, (images) =>
+        createThread(slug, title.trim(), body.trim(), images),
+      )
+      onCreated(thread)
+    })
   }
 
   return (
@@ -43,12 +56,14 @@ export function ThreadForm({ slug, onCreated }: ThreadFormProps) {
         disabled={sending}
         multiline
       />
+      <PictureField pictures={pictures} limit={THREAD_IMAGES} disabled={sending} />
+      {hasPictures && hasText && <PositionPicker value={position} onChange={setPosition} disabled={sending} />}
       {error !== null && !titleError && !bodyError && (
         <p className="field-error" role="alert">
           {errorMessage(error)}
         </p>
       )}
-      <Button type="submit" disabled={sending}>
+      <Button type="submit" disabled={sending || !pictures.ready}>
         {sending ? 'جارٍ الفحص والنشر…' : 'انشر الموضوع'}
       </Button>
     </form>

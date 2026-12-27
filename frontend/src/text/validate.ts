@@ -1,5 +1,7 @@
 export const TITLE_LIMIT = 100
 export const BODY_LIMIT = 2000
+export const THREAD_IMAGES = 7
+export const REPLY_IMAGES = 1
 
 /** Counts characters like the server does: an emoji is 1, and the spaces around the text are 0. */
 export function textLength(text: string): number {

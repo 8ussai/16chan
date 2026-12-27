@@ -13,14 +13,19 @@ function openThreadForm() {
     user: userEvent.setup(),
     title: screen.getByLabelText('العنوان'),
     body: screen.getByLabelText('النص'),
-    button: screen.getByRole('button'),
+    button: screen.getByRole('button', { name: 'انشر الموضوع' }),
   }
 }
 
 function openReplyForm() {
   const onCreated = vi.fn()
   render(<ReplyForm threadId={5} onCreated={onCreated} />)
-  return { onCreated, user: userEvent.setup(), body: screen.getByLabelText('اكتب ردًا'), button: screen.getByRole('button') }
+  return {
+    onCreated,
+    user: userEvent.setup(),
+    body: screen.getByLabelText('اكتب ردًا'),
+    button: screen.getByRole('button', { name: 'انشر الرد' }),
+  }
 }
 
 const sentBody = (fetch: ReturnType<typeof answerFetch>) => JSON.parse(String(fetch.mock.calls[0][1]?.body))
