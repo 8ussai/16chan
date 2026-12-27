@@ -12,7 +12,7 @@ export function HomePage() {
         <h1>
           16<span>تشان</span>
         </h1>
-        <p>تكلم بحرية ودون اسم. لا حسابات ولا صور، فقط نص بالعربية.</p>
+        <p>تكلم بحرية ودون اسم. لا حسابات، وبالعربية فقط.</p>
       </section>
 
       <section aria-labelledby="topics-title">
