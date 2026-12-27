@@ -1,7 +1,9 @@
+import io
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
 
 from models import hayanet, raqeebnet
@@ -33,3 +35,14 @@ def moderate(request: ModerateRequest):
         labels = app.state.raqeebnet.classify(text)
         results.append({"clean": not labels, "labels": labels})
     return {"results": results}
+
+
+@app.post("/moderate-image")
+async def moderate_image(request: Request):
+    picture = io.BytesIO(await request.body())
+    try:
+        # In another thread, so other requests don't wait for the model.
+        score, blocked = await run_in_threadpool(app.state.hayanet.classify, picture)
+    except OSError:
+        raise HTTPException(status_code=400, detail="invalid_image")
+    return {"clean": not blocked}

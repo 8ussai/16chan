@@ -6,6 +6,7 @@ Serves the AI models to the Go backend. Each model has its own file in `models/`
 |-----|-------|--------|
 | `GET /health` | | `{"status": "ok"}` |
 | `POST /moderate` | RaqeebNet | `{"results": [{"clean": false, "labels": ["insult"]}]}` |
+| `POST /moderate-image` | HayaNet | `{"clean": true}`, or 400 for a broken picture. The body is the JPEG itself |
 
 Run these from `ai-service/`:
 
