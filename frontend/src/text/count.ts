@@ -31,6 +31,18 @@ export function replyCount(value: number): string {
   })
 }
 
+/** "صورة واحدة"، "صورتان"، "3 صور" */
+export function pictureCount(value: number): string {
+  return count(value, {
+    zero: 'لا صور',
+    one: 'صورة واحدة',
+    two: 'صورتان',
+    few: 'صور',
+    many: 'صورة',
+    other: 'صورة',
+  })
+}
+
 /** Used after "بعد": "ثانيتين"، "5 ثوانٍ"، "30 ثانية" */
 export function secondCount(value: number): string {
   return count(value, {
