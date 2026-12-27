@@ -589,11 +589,11 @@ textarea.field-input {
   cursor: pointer;
 }
 
-/* Six dots to drag the picture. Touching them does not scroll the page. */
+/* Dots to drag the picture. Touching them does not scroll the page. */
 .picture-grip {
   inset-inline-start: 6px;
   background:
-    radial-gradient(circle, var(--white) 2px, transparent 2.5px) center / 9px 9px content-box,
+    radial-gradient(circle, var(--white) 2px, transparent 2.5px) 0 0 / 9px 9px content-box,
     var(--navy);
   padding: 4.5px 9px;
   cursor: grab;
@@ -618,6 +618,11 @@ textarea.field-input {
 .field-hint {
   color: var(--muted);
   font-size: 0.9375rem;
+}
+
+/* Space for the thick edge of the button */
+.picture-add {
+  margin-block-end: 8px;
 }
 
 .picture-remove {
