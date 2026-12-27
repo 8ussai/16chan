@@ -1126,6 +1126,69 @@ textarea.field-input {
   white-space: pre-wrap;
 }
 
+/* The slider: one picture at a time */
+.slider {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.slider-track {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  border-radius: 14px;
+  list-style: none;
+  scroll-behavior: smooth;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.slider-track li {
+  display: grid;
+  flex: 0 0 100%;
+  place-items: center;
+  min-width: 0;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+/* Items of a list pop in, but not the pictures inside a reply. */
+.replies .slider-track li {
+  animation: none;
+}
+
+.slider-controls {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.slider-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0 0 5px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--white);
+  color: var(--navy);
+  font: inherit;
+  font-size: 1.75rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.slider-button[aria-disabled='true'] {
+  background: var(--glass-strong);
+  color: var(--muted);
+  cursor: default;
+}
+
 .thread section h2 {
   margin-block-end: 12px;
   font-size: 1.375rem;
@@ -1290,5 +1353,6 @@ textarea.field-input {
   *::after {
     animation: none !important;
     transition: none !important;
+    scroll-behavior: auto !important;
   }
 }
