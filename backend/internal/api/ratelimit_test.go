@@ -40,6 +40,27 @@ func TestLimiterWaits(t *testing.T) {
 	})
 }
 
+func TestLimiterWaitsLessAfterARefusedPost(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		limiter := NewLimiter(time.Minute)
+
+		limiter.Allow("1.1.1.1")
+		time.Sleep(3 * time.Second) // the model needs time to answer
+		limiter.Refused("1.1.1.1")
+
+		if allow, left := limiter.Allow("1.1.1.1"); allow || left != 10*time.Second {
+			t.Errorf("expected to wait 10s, got %v and %v", allow, left)
+		}
+		time.Sleep(10 * time.Second)
+		if allow, _ := limiter.Allow("1.1.1.1"); !allow {
+			t.Error("expected no wait after 10s")
+		}
+		if allow, left := limiter.Allow("1.1.1.1"); allow || left != time.Minute {
+			t.Errorf("the next post must start the full minute, got %v and %v", allow, left)
+		}
+	})
+}
+
 func TestLimiterForgetsOldIPs(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		limiter := NewLimiter(time.Minute)

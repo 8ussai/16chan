@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/8ussai/16chan/backend/internal/moderation"
@@ -303,6 +304,55 @@ func TestPostRateLimit(t *testing.T) {
 			if rec := sendPost(routes, tt.url, "2.2.2.2:1000", tt.body); rec.Code != http.StatusCreated {
 				t.Errorf("another visitor: expected 201, got %d", rec.Code)
 			}
+		})
+	}
+}
+
+func TestRefusedThreadWaits10Seconds(t *testing.T) {
+	const good = `{"title":"عنوان","body":"نص"}`
+	down := errors.New("down")
+
+	tests := []struct {
+		name     string
+		url      string
+		body     string
+		modErr   error
+		saveErr  error
+		wantCode int
+	}{
+		{"broken JSON", threadsURL, `{"title":`, nil, nil, 400},
+		{"english", threadsURL, `{"title":"hello","body":"نص"}`, nil, nil, 400},
+		{"no position", threadsURL, threadWith(imageIDs(1), ""), nil, nil, 400},
+		{"missing topic", "/api/topics/nope/threads", good, nil, nil, 404},
+		{"insult", threadsURL, `{"title":"سيء","body":"نص"}`, nil, nil, 422},
+		{"picture expired", threadsURL, threadWith(imageIDs(1), "top"), nil, store.ErrImageExpired, 400},
+		{"moderation down", threadsURL, good, down, nil, 503},
+		{"database error", threadsURL, good, nil, down, 500},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				s, m := &fakePostStore{saveErr: tt.saveErr}, &fakeModerator{err: tt.modErr}
+				routes := newPostRoutes(s, m)
+				post := func(url, body string, wantCode int, wantRetry string) {
+					t.Helper()
+					rec := sendPost(routes, url, "1.1.1.1:1000", body)
+					if got := rec.Header().Get("Retry-After"); rec.Code != wantCode || got != wantRetry {
+						t.Errorf("expected %d and Retry-After %q, got %d and %q", wantCode, wantRetry, rec.Code, got)
+					}
+				}
+
+				post(tt.url, tt.body, tt.wantCode, "")
+				s.saveErr, m.err = nil, nil
+
+				// Trying too early must not start the wait again.
+				time.Sleep(4 * time.Second)
+				post(threadsURL, good, 429, "6")
+				time.Sleep(6 * time.Second)
+				post(threadsURL, good, 201, "")
+				post(threadsURL, good, 429, "60")
+			})
 		})
 	}
 }

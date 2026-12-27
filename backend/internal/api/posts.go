@@ -42,10 +42,17 @@ type postInput struct {
 
 func CreateThread(s NewThreadStore, moderator moderation.Moderator, limiter *Limiter) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if allowed, left := limiter.Allow(clientIP(r)); !allowed {
+		ip := clientIP(r)
+		if allowed, left := limiter.Allow(ip); !allowed {
 			writeRateLimited(w, left)
 			return
 		}
+		published := false
+		defer func() {
+			if !published {
+				limiter.Refused(ip)
+			}
+		}()
 
 		var input struct {
 			Title string `json:"title"`
@@ -82,6 +89,7 @@ func CreateThread(s NewThreadStore, moderator moderation.Moderator, limiter *Lim
 			writeStoreError(w, "create thread", err)
 			return
 		}
+		published = true
 		writeJSON(w, http.StatusCreated, thread)
 	}
 }

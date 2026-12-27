@@ -39,6 +39,13 @@ func (l *Limiter) Allow(ip string) (bool, time.Duration) {
 	return true, 0
 }
 
+// Refused makes the wait shorter, because the post was not published.
+func (l *Limiter) Refused(ip string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.lastPost[ip] = time.Now().Add(refusedWait - l.waitTime)
+}
+
 func (l *Limiter) clean(now time.Time) {
 	for ip, last := range l.lastPost {
 		if now.Sub(last) >= l.waitTime {
@@ -49,6 +56,7 @@ func (l *Limiter) clean(now time.Time) {
 }
 
 const (
+	refusedWait  = 10 * time.Second
 	blockedWait  = 10 * time.Second
 	maxUploads   = 30
 	uploadPeriod = 10 * time.Minute
