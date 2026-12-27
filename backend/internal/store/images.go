@@ -95,3 +95,14 @@ func (s *Store) GetImage(ctx context.Context, id string) ([]byte, error) {
 	}
 	return data, err
 }
+
+func (s *Store) DeleteOldImages(ctx context.Context) (int64, error) {
+	result, err := s.pool.Exec(ctx, `
+		DELETE FROM images i
+		WHERE (i.thread_id IS NULL AND i.reply_id IS NULL AND i.created_at < now() - interval '1 hour')
+		   OR EXISTS (
+		     SELECT 1 FROM threads th
+		     WHERE th.id = COALESCE(i.thread_id, (SELECT r.thread_id FROM replies r WHERE r.id = i.reply_id))
+		       AND th.last_activity_at <= now() - interval '48 hours 5 minutes')`)
+	return result.RowsAffected(), err
+}

@@ -24,7 +24,6 @@ func main() {
 		log.Println("no .env file")
 	}
 
-	// Ctrl+C and "docker stop" cancel ctx.
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 
@@ -54,6 +53,8 @@ func run(ctx context.Context) error {
 	threadLimiter := api.NewLimiter(time.Minute)
 	replyLimiter := api.NewLimiter(10 * time.Second)
 	uploadLimiter := api.NewUploadLimiter()
+
+	go cleanImages(ctx, st.DeleteOldImages)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/health", api.Health(pool))

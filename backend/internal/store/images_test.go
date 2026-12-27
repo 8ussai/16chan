@@ -245,6 +245,75 @@ func TestGetImageOnlyInActivePosts(t *testing.T) {
 	check("reply in a hidden topic", inReply, false)
 }
 
+func TestDeleteOldImages(t *testing.T) {
+	ctx := context.Background()
+	pool := newTestPool(t)
+	newTestTopic(t, pool)
+	st := New(pool)
+
+	ids := addImages(t, pool, 7)
+	exec := func(sql string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, sql, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// A thread with a picture, and a reply with a picture.
+	post := func(threadImage, replyImage string, age time.Duration) int64 {
+		t.Helper()
+		thread, err := st.CreateThread(ctx, testSlug, "عنوان", "", PostImages{IDs: []string{threadImage}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := st.CreateReply(ctx, thread.ID, "", PostImages{IDs: []string{replyImage}}); err != nil {
+			t.Fatal(err)
+		}
+		exec(`UPDATE threads SET last_activity_at = now() - make_interval(secs => $2) WHERE id = $1`, thread.ID, age.Seconds())
+		return thread.ID
+	}
+
+	active := post(ids[0], ids[1], 47*time.Hour)
+	expired := post(ids[2], ids[3], 49*time.Hour)
+	exec(`UPDATE images SET created_at = now() - interval '59 minutes' WHERE id = $1`, ids[4])
+	exec(`UPDATE images SET created_at = now() - interval '61 minutes' WHERE id = $1`, ids[5])
+	// Old pictures stay as long as their thread is active.
+	exec(`UPDATE images SET created_at = now() - interval '5 days' WHERE thread_id = $1`, active)
+
+	deleted, err := st.DeleteOldImages(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if deleted < 3 {
+		t.Errorf("expected at least 3 deleted pictures, got %d", deleted)
+	}
+
+	for i, tt := range []struct {
+		name string
+		stay bool
+	}{
+		{"active thread", true},
+		{"reply in an active thread", true},
+		{"expired thread", false},
+		{"reply in an expired thread", false},
+		{"unused for 59 minutes", true},
+		{"unused for 61 minutes", false},
+		{"just uploaded", true},
+	} {
+		var found bool
+		if err := pool.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM images WHERE id = $1)`, ids[i]).Scan(&found); err != nil {
+			t.Fatal(err)
+		}
+		if found != tt.stay {
+			t.Errorf("%s: expected the picture to stay: %v, got %v", tt.name, tt.stay, found)
+		}
+	}
+
+	// The statistics count the expired posts, so they must stay.
+	if replies, _ := threadState(t, pool, expired); replies != 1 {
+		t.Errorf("expected the expired thread to keep its reply, got %d", replies)
+	}
+}
+
 func TestExpiredPicturesSaveNothing(t *testing.T) {
 	ctx := context.Background()
 	pool := newTestPool(t)
