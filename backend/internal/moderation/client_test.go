@@ -1,8 +1,14 @@
 package moderation
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"image"
+	"image/color"
+	"image/draw"
+	"image/jpeg"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -22,6 +28,27 @@ func newFakeService(t *testing.T, status int, body string) *Client {
 	}))
 	t.Cleanup(server.Close)
 	return New(server.URL)
+}
+
+func newStoppedService() *Client {
+	server := httptest.NewServer(http.NotFoundHandler())
+	server.Close()
+	return New(server.URL)
+}
+
+// newSlowService never answers before the client gives up.
+func newSlowService(t *testing.T) *Client {
+	t.Helper()
+	block := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		<-block
+	}))
+	t.Cleanup(server.Close)
+	t.Cleanup(func() { close(block) })
+
+	client := New(server.URL)
+	client.http.Timeout = 50 * time.Millisecond
+	return client
 }
 
 func TestCheckSendsTheTexts(t *testing.T) {
@@ -78,24 +105,14 @@ func TestCheckResults(t *testing.T) {
 }
 
 func TestCheckErrorsAreNeverClean(t *testing.T) {
-	stopped := httptest.NewServer(http.NotFoundHandler())
-	stopped.Close()
-
-	block := make(chan struct{})
-	slowServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		<-block
-	}))
-	t.Cleanup(slowServer.Close)
-	t.Cleanup(func() { close(block) })
-	slow := New(slowServer.URL)
-	slow.http.Timeout = 50 * time.Millisecond
+	stopped, slow := newStoppedService(), newSlowService(t)
 
 	tests := []struct {
 		name   string
 		client *Client
 		texts  []string
 	}{
-		{"service is down", New(stopped.URL), []string{"نص"}},
+		{"service is down", stopped, []string{"نص"}},
 		{"service is too slow", slow, []string{"نص"}},
 		{"error status", newFakeService(t, 500, `{"results":[{"clean":true}]}`), []string{"نص"}},
 		{"broken JSON", newFakeService(t, 200, `{"results":`), []string{"نص"}},
@@ -116,8 +133,84 @@ func TestCheckErrorsAreNeverClean(t *testing.T) {
 	}
 }
 
-// Needs the real service: uvicorn main:app --port 8000
-func TestCheckRealService(t *testing.T) {
+func TestCheckImageSendsTheSameBytes(t *testing.T) {
+	picture := []byte{0xff, 0xd8, 0x00, 0x0a, 0xff, 0xd9}
+	var path, contentType string
+	var got []byte
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		path = r.Method + " " + r.URL.Path
+		contentType = r.Header.Get("Content-Type")
+		got, _ = io.ReadAll(r.Body)
+		w.Write([]byte(`{"clean":true}`))
+	}))
+	defer server.Close()
+
+	if _, err := New(server.URL).CheckImage(context.Background(), picture); err != nil {
+		t.Fatal(err)
+	}
+	if path != "POST /moderate-image" {
+		t.Errorf("expected POST /moderate-image, got %s", path)
+	}
+	if contentType != "image/jpeg" {
+		t.Errorf("expected image/jpeg, got %s", contentType)
+	}
+	if !bytes.Equal(got, picture) {
+		t.Errorf("expected the same bytes, got %v", got)
+	}
+}
+
+func TestCheckImageResults(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+		want bool
+	}{
+		{"clean", `{"clean":true}`, true},
+		{"blocked", `{"clean":false}`, false},
+		{"missing clean is not clean", `{}`, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			clean, err := newFakeService(t, 200, tt.body).CheckImage(context.Background(), []byte("jpeg"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if clean != tt.want {
+				t.Errorf("expected clean %v, got %v", tt.want, clean)
+			}
+		})
+	}
+}
+
+func TestCheckImageErrorsAreNeverClean(t *testing.T) {
+	tests := []struct {
+		name   string
+		client *Client
+	}{
+		{"service is down", newStoppedService()},
+		{"service is too slow", newSlowService(t)},
+		{"broken picture", newFakeService(t, 400, `{"detail":"invalid_image"}`)},
+		{"error status", newFakeService(t, 500, `{"clean":true}`)},
+		{"broken JSON", newFakeService(t, 200, `{"clean":true`)},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			clean, err := tt.client.CheckImage(context.Background(), []byte("jpeg"))
+			if err == nil {
+				t.Error("expected an error, got nil")
+			}
+			if clean {
+				t.Error("an error must never be clean")
+			}
+		})
+	}
+}
+
+// newRealService needs the real service: uvicorn main:app --port 8000
+func newRealService(t *testing.T) *Client {
+	t.Helper()
 	_ = godotenv.Load("../../../.env")
 	url := os.Getenv("RAQEEB_URL")
 
@@ -126,8 +219,11 @@ func TestCheckRealService(t *testing.T) {
 		t.Skip("ai-service is not running")
 	}
 	res.Body.Close()
+	return New(url)
+}
 
-	client := New(url)
+func TestCheckRealService(t *testing.T) {
+	client := newRealService(t)
 
 	clean, err := client.Check(context.Background(), "مباراة اليوم", "كانت المباراة ممتعة جدا")
 	if err != nil {
@@ -143,5 +239,28 @@ func TestCheckRealService(t *testing.T) {
 	}
 	if insult.Clean || !slices.Contains(insult.Labels, "insult") {
 		t.Errorf("expected an insult, got %+v", insult)
+	}
+}
+
+func TestCheckImageRealService(t *testing.T) {
+	client := newRealService(t)
+
+	picture := image.NewRGBA(image.Rect(0, 0, 1200, 800))
+	draw.Draw(picture, picture.Bounds(), image.NewUniform(color.RGBA{135, 206, 235, 255}), image.Point{}, draw.Src)
+	var file bytes.Buffer
+	if err := jpeg.Encode(&file, picture, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	clean, err := client.CheckImage(context.Background(), file.Bytes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !clean {
+		t.Error("expected a clean picture")
+	}
+
+	if clean, err := client.CheckImage(context.Background(), []byte("not a picture")); err == nil || clean {
+		t.Errorf("expected an error for a broken picture, got clean %v", clean)
 	}
 }
