@@ -21,7 +21,7 @@ test('posts a thread, replies to it, and is stopped by the rules', async ({ page
   // A reply appears under the thread, and the form is empty again.
   const form = page.getByRole('form', { name: 'رد جديد' })
   const text = form.getByLabel('اكتب ردًا')
-  const send = form.getByRole('button')
+  const send = form.getByRole('button', { name: 'انشر الرد' })
   const replies = page.getByRole('main').getByRole('listitem')
   await text.fill('أتوقع مباراة رائعة')
   await send.click()

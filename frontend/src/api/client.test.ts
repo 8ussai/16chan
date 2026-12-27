@@ -1,6 +1,15 @@
 import { expect, test, vi } from 'vitest'
 import { answerFetch, breakFetch } from '../test/fetch.ts'
-import { ApiError, createReply, createThread, getThread, getTopics, getTopicThreads, getTotalPosts } from './client.ts'
+import {
+  ApiError,
+  createReply,
+  createThread,
+  getThread,
+  getTopics,
+  getTopicThreads,
+  getTotalPosts,
+  uploadImage,
+} from './client.ts'
 import { errorMessage, isNotFound } from './errorMessage.ts'
 
 const football = { slug: 'football', name: 'كرة القدم', description: 'رياضة' }
@@ -88,6 +97,16 @@ test('sends a new reply as JSON', async () => {
   expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toEqual({ body: 'رد' })
 })
 
+test('uploads the file itself, and returns its id', async () => {
+  const fetch = answerFetch(201, { id: 'abc', width: 40, height: 30 })
+  const picture = new Blob(['jpeg'], { type: 'image/jpeg' })
+  await expect(uploadImage(picture)).resolves.toBe('abc')
+  expect(fetch.mock.calls[0]).toMatchObject([
+    '/api/images',
+    { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: picture },
+  ])
+})
+
 test('reads the details of an error', async () => {
   answerFetch(400, { error: 'not_arabic', field: 'title' })
   await expect(createReply(5, 'x')).rejects.toMatchObject({ code: 'not_arabic', field: 'title' })
@@ -109,6 +128,11 @@ test.each([
   ['rate_limited', { retryAfter: 30 }, 'أنت تنشر بسرعة. حاول بعد 30 ثانية.'],
   ['rate_limited', {}, 'أنت تنشر بسرعة. انتظر قليلًا ثم حاول مرة أخرى.'],
   ['moderation_unavailable', {}, 'فحص النصوص والصور متوقف الآن، ولا يمكن النشر بدونه. حاول بعد قليل.'],
+  ['invalid_input', { field: 'image_ids' }, 'حدثت مشكلة في الصور. احذفها ثم أضفها من جديد.'],
+  ['invalid_image', {}, 'تعذر فتح هذه الصورة. اختر صورة أخرى.'],
+  ['image_too_large', {}, 'هذه الصورة كبيرة جدًا. اختر صورة أصغر.'],
+  ['image_rejected', {}, 'قد تخالف هذه الصورة القواعد. احذفها لتتمكن من النشر.'],
+  ['image_expired', {}, 'لم تعد الصور محفوظة. احذفها ثم أضفها من جديد.'],
   ['internal', {}, 'حدثت مشكلة في الخادم. حاول بعد قليل.'],
   ['network', {}, 'تعذر الاتصال بالخادم. تحقق من اتصالك بالإنترنت.'],
 ])('has an Arabic message for %s %o', (code, details, expected) => {
