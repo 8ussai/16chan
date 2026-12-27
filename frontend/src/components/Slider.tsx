@@ -44,6 +44,7 @@ export function Slider({ items }: { items: ReactNode[] }) {
           type="button"
           className="slider-button"
           aria-label="الصورة السابقة"
+          dir="ltr"
           aria-disabled={index === 0}
           onClick={() => goTo(target.current - 1)}
         >
@@ -56,6 +57,7 @@ export function Slider({ items }: { items: ReactNode[] }) {
           type="button"
           className="slider-button"
           aria-label="الصورة التالية"
+          dir="ltr"
           aria-disabled={index === items.length - 1}
           onClick={() => goTo(target.current + 1)}
         >

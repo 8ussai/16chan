@@ -1120,8 +1120,57 @@ textarea.field-input {
   margin-block-start: 20px;
 }
 
-.post-body {
+.post-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px 20px;
   margin-block-start: 6px;
+}
+
+/* The page is right to left, so the first column is on the right. */
+.post-content-left,
+.post-content-right {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.post-content-left > :first-child {
+  order: 1;
+}
+
+.post-content-right > :last-child {
+  order: -1;
+}
+
+/* As wide as possible, but never bigger than the picture or taller than the screen. */
+.post-picture {
+  display: block;
+  justify-self: center;
+  width: min(100%, var(--width) * 1px, min(70vh, 560px) * var(--width) / var(--height));
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--glass);
+}
+
+.post-picture img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.post-picture:focus-visible {
+  outline-offset: -3px;
+}
+
+.picture-missing {
+  padding: 32px 16px;
+  border: 1px dashed var(--glass-line);
+  border-radius: 14px;
+  color: var(--muted);
+  text-align: center;
+}
+
+.post-body {
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -1152,11 +1201,6 @@ textarea.field-input {
   min-width: 0;
   scroll-snap-align: start;
   scroll-snap-stop: always;
-}
-
-/* Items of a list pop in, but not the pictures inside a reply. */
-.replies .slider-track li {
-  animation: none;
 }
 
 .slider-controls {
@@ -1332,6 +1376,14 @@ textarea.field-input {
   .position-left,
   .position-right {
     display: none;
+  }
+
+  .post-content {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .post-content > * {
+    order: 0 !important;
   }
 
   .thread-main,

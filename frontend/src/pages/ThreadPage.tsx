@@ -56,7 +56,13 @@ function ThreadContent(first: ThreadWithReplies) {
 
       <article className="thread-main glass">
         <h1 dir="auto">{thread.title}</h1>
-        <Post body={thread.body} createdAt={thread.created_at} now={now} />
+        <Post
+          body={thread.body}
+          images={thread.images}
+          position={thread.image_position}
+          createdAt={thread.created_at}
+          now={now}
+        />
         <div className="thread-actions">
           <Button onClick={() => form.current?.querySelector('textarea')?.focus()}>أضف ردًا</Button>
           <Countdown expiresAt={thread.expires_at} now={now} />
@@ -72,7 +78,13 @@ function ThreadContent(first: ThreadWithReplies) {
           {replies.map((reply, index) => (
             <li key={reply.id}>
               <Card className="reply">
-                <Post body={reply.body} createdAt={reply.created_at} now={now}>
+                <Post
+                  body={reply.body}
+                  images={reply.images}
+                  position={reply.image_position}
+                  createdAt={reply.created_at}
+                  now={now}
+                >
                   <span dir="ltr">#{index + 1}</span>
                 </Post>
               </Card>
