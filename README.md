@@ -1,4 +1,8 @@
-# 16chan (16تشان)
+<p align="center">
+  <img src="frontend/public/favicon.svg" width="160" alt="The 16chan logo, a four-leaf clover">
+</p>
+
+<h1 align="center">16chan (16تشان)</h1>
 
 An anonymous discussion board in Arabic. There are no accounts and no names, and every post is checked by AI before it is published.
 
